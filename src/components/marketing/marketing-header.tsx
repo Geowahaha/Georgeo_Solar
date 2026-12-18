@@ -4,8 +4,10 @@ import { LanguageSwitcher } from "@/components/marketing/language-switcher";
 
 export async function MarketingHeader() {
   const t = await getTranslations("Header");
+  const tm = await getTranslations("Market");
   const nav = [
     { href: "/subsidy", label: t("subsidy") },
+    { href: "/installers", label: tm("nav") },
     { href: "/projects", label: t("projects") },
     { href: "/quote", label: t("order") },
     { href: "/login", label: t("account") },

@@ -94,3 +94,17 @@ npm run deploy                # needs NEXT_PUBLIC_* in .env or the shell
 ```
 
 `npm run build` builds the OpenNext Worker automatically inside Cloudflare Workers Builds (`WORKERS_CI=1`), so preview builds that use the default `npm run build` + `npx wrangler preview` also work. `npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
+
+## Installer marketplace (migration 003)
+
+1. Run `supabase/migrations/003_marketplace.sql` in the Supabase SQL editor (after 001 and 002). It creates
+   `installers`, `installer_documents`, `installer_photos`, `market_leads`, `lead_offers`, `installer_reviews`,
+   the private `installer-docs` bucket and the public `installer-public` bucket.
+2. Make sure `NEXT_PUBLIC_SITE_URL` is the live URL: review links and sign-in links use it.
+3. Fees, credit limit, offer expiry, PromptPay ID: `src/lib/marketplace/config.ts` (`MARKET`).
+4. Flow: installer signs in → `/partner/join` → admin checks documents at `/dashboard/installers` and verifies →
+   storefront goes live at `/installers/<slug>` → leads (subsidy quotes via `/dashboard/marketplace`, or storefront
+   requests) are offered to up to 3 verified installers in the province → installer accepts (fee booked, contact
+   revealed) → marks the job installed → sends the customer the one-time review link.
+5. To route subsidy quotes automatically after they are saved, call
+   `createLeadFromSubsidyQuote(db, quote)` from `src/lib/marketplace/server.ts` in the quote action.

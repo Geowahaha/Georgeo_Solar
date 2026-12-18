@@ -80,6 +80,14 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
+  // Installer portal: signed-in users only (the join page explains sign-in itself).
+  if (stripped.startsWith("/partner") && !stripped.startsWith("/partner/join") && !user) {
+    const login = new URL(request.url);
+    login.pathname = loginPathFor(pathname);
+    login.searchParams.set("next", pathname);
+    return NextResponse.redirect(login);
+  }
+
   if (stripped.startsWith("/portal")) {
     if (!user) {
       const login = new URL(request.url);

@@ -8,8 +8,12 @@ export default getRequestConfig(async ({ requestLocale }) => {
     ? requested
     : routing.defaultLocale;
 
+  const base = (await import(`../../messages/${locale}.json`)).default;
+  // Installer marketplace strings live in their own file (namespace "Market").
+  const market = (await import(`../../messages/market/${locale}.json`)).default;
+
   return {
     locale,
-    messages: (await import(`../../messages/${locale}.json`)).default,
+    messages: { ...base, Market: market },
   };
 });
