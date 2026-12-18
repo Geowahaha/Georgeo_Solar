@@ -84,7 +84,10 @@ export default async function QuotesAdminPage({ params, searchParams }: Props) {
                   <td className="p-3">
                     <div className="font-medium">{q.fullName}</div>
                     <a className="text-xs text-blue-700" href={`tel:${q.phone}`}>{q.phone}</a>
-                    <div className="text-xs text-neutral-500">{q.contactEmail}</div>
+                    {typeof b.lineId === "string" && b.lineId ? (
+                      <div className="text-xs font-medium text-green-700">LINE {b.lineId}</div>
+                    ) : null}
+                    {q.contactEmail ? <div className="text-xs text-neutral-500">{q.contactEmail}</div> : null}
                   </td>
                   <td className="max-w-xs p-3">
                     <div className="line-clamp-3">{q.address}</div>

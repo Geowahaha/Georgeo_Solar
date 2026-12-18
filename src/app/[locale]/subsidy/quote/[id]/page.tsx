@@ -101,8 +101,12 @@ export default async function SubsidyQuotePage({ params }: Props) {
         <section className="mt-6 text-sm">
           <p className="font-semibold">{t("customer")}</p>
           <p>{q.full_name}</p>
-          <p>{q.phone} · {q.contact_email}</p>
-          <p className="text-neutral-600">{q.address} ({q.utility})</p>
+          <p>
+            {[q.phone, (b as { lineId?: string | null }).lineId ? `LINE ${(b as { lineId?: string | null }).lineId}` : null, q.contact_email]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="text-neutral-600">{q.address ? `${q.address} (${q.utility})` : q.utility}</p>
         </section>
 
         <table className="mt-6 w-full text-sm">

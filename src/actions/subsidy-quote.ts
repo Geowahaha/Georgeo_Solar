@@ -44,10 +44,11 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const parsed = subsidyQuoteSchema.safeParse({
     phone: normalisePhone(String(formData.get("phone") ?? "")),
     fullName: formData.get("fullName"),
-    contactEmail: formData.get("contactEmail"),
-    address: formData.get("address"),
+    contactEmail: String(formData.get("contactEmail") ?? "").trim(),
+    lineId: String(formData.get("lineId") ?? "").trim(),
+    address: String(formData.get("address") ?? "").trim(),
     utility: formData.get("utility"),
-    mapLink: formData.get("mapLink"),
+    mapLink: String(formData.get("mapLink") ?? "").trim(),
     site: formData.get("site") || undefined,
     sizeKw: formData.get("sizeKw"),
     inverterId: formData.get("inverterId"),
@@ -67,11 +68,8 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const files: { kind: (typeof UPLOAD_KINDS)[number]; file: File }[] = [];
   for (const kind of UPLOAD_KINDS) {
     const f = formData.get(`file_${kind}`);
-    if (!(f instanceof File) || f.size === 0) {
-      // The subsidy screenshot only exists once the customer has the right.
-      if (kind === "subsidy" && data.rightStatus !== "registered") continue;
-      return { ok: false, code: `file_${kind}` };
-    }
+    // Photos are optional: the customer can send them later on LINE or at the survey.
+    if (!(f instanceof File) || f.size === 0) continue;
     if (f.size > MAX_UPLOAD_BYTES) return { ok: false, code: "fileTooLarge" };
     if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return { ok: false, code: "fileType" };
     files.push({ kind, file: f });
@@ -95,6 +93,7 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
     ...quote,
     site: data.site,
     rightStatus: data.rightStatus,
+    lineId: data.lineId || null,
     // Sales follow-up: call and walk the customer through People Solar registration.
     registrationHelp: data.rightStatus === "not_yet" && data.registrationHelp,
   };
