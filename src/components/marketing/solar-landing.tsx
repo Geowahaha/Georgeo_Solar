@@ -1,5 +1,5 @@
 /**
- * Marketing landing — GeorGeo Duck4 Solar.
+ * Marketing landing — JDSOLAR.
  */
 "use client";
 

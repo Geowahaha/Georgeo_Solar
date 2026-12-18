@@ -66,3 +66,9 @@ npm run dev
 
 Open `http://localhost:3000`.
 See `/.env.example` for Facebook variables used by `/projects`.
+
+## Subsidy quote builder (`/subsidy`)
+
+1. Run `supabase/migrations/002_subsidy_quotes.sql` in the Supabase SQL editor. It creates `subsidy_quotes`, `subsidy_quote_files` and the private `subsidy-docs` bucket.
+2. Edit prices, products, vendor codes and LINE ID in `src/lib/subsidy/catalog.ts`. All prices include 7% VAT. The server recomputes every quote from this file.
+3. Admins see saved quotes at `/dashboard/subsidy`. Customers get a printable quote at `/subsidy/quote/<id>` right after submitting.

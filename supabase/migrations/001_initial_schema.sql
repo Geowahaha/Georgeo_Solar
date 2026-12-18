@@ -1,4 +1,4 @@
--- Georgeo_Solar / Duck4 Solar — initial schema, RLS, storage
+-- Georgeo_Solar / JDSOLAR — initial schema, RLS, storage
 -- Run in Supabase SQL Editor or via CLI: supabase db push
 
 -- Extensions

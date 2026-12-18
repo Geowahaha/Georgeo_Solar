@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     metadataBase: new URL(siteUrl),
     title: {
       default: t("title"),
-      template: `%s | GeorGeo Duck4 Solar`,
+      template: `%s | JDSOLAR`,
     },
     description: t("description"),
     openGraph: {

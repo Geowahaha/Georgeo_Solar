@@ -33,6 +33,9 @@ export default async function DashboardLayout({
           <Link href="/dashboard/map" className="text-slate-300 hover:text-white md:hidden">
             Map
           </Link>
+          <Link href="/dashboard/subsidy" className="text-slate-300 hover:text-white md:hidden">
+            Subsidy
+          </Link>
           <p className="truncate text-slate-400">Admin · {user?.email ?? "—"}</p>
         </div>
         <form action={signOutAction}>
