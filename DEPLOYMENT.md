@@ -36,6 +36,8 @@ Find `YOUR_AUTH_USER_UUID` in **Authentication → Users**.
 | `NEXT_PUBLIC_SITE_URL` | `https://your-app.vercel.app` |
 | `N8N_WEBHOOK_URL` | Optional; POST JSON on new lead |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional; map picker + dashboard map |
+| `GOOGLE_SOLAR_API_KEY` | Optional secret; enables Google Solar API roof detection (area, roof planes, facing, tilt) in the quote form. Without it the form uses PVGIS sunlight + the roof outline the customer draws. |
+| `NEXT_PUBLIC_SATELLITE_TILE_URL` | Optional; satellite tile URL template (defaults to Esri World Imagery). Use a keyed provider for heavy commercial traffic. |
 
 4. Deploy. Update Supabase **Site URL** and **Redirect URLs** to match the production domain.
 
