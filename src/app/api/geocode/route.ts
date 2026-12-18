@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 /** Identifies this app to OpenStreetMap Nominatim (required by their usage policy). */
-const NOMINATIM_UA = "GeorGeoDuck4Solar/1.0 (https://georgeoduck4.vercel.app/quote)";
+const NOMINATIM_UA = "JDSOLAR/1.0 (solar quote geocoder)";
 
 /**
  * Forward geocode (search) and reverse geocode for the free OSM map picker.

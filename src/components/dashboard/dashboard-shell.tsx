@@ -1,9 +1,10 @@
 import { Link } from "@/i18n/navigation";
-import { LayoutDashboard, Map, Sun } from "lucide-react";
+import { FileText, LayoutDashboard, Map, Sun } from "lucide-react";
 
 const links = [
   { href: "/dashboard", label: "Leads", icon: LayoutDashboard },
   { href: "/dashboard/map", label: "Map", icon: Map },
+  { href: "/dashboard/subsidy", label: "Subsidy quotes", icon: FileText },
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -12,7 +13,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden w-56 shrink-0 border-r border-slate-800 bg-slate-950/90 p-4 md:block">
         <div className="mb-8 flex items-center gap-2 font-semibold">
           <Sun className="h-6 w-6 text-amber-400" />
-          GeorGeo Duck4 Solar
+          JDSOLAR
         </div>
         <nav className="flex flex-col gap-1">
           {links.map(({ href, label, icon: Icon }) => (

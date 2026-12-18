@@ -1,0 +1,145 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { computeQuote, QuoteError } from "@/lib/subsidy/calc";
+import type { SystemSizeKw } from "@/lib/subsidy/catalog";
+import {
+  ALLOWED_UPLOAD_TYPES,
+  MAX_UPLOAD_BYTES,
+  UPLOAD_KINDS,
+  normalisePhone,
+  subsidyQuoteSchema,
+} from "@/lib/subsidy/schema";
+import { getServiceRoleClient } from "@/lib/supabase/service-role";
+
+export type SubsidyQuoteState =
+  | { ok: true; quoteId: string; quoteNo: number }
+  | { ok: false; code: string };
+
+const EXT: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
+/**
+ * Saves a subsidy quote. Prices are always recomputed here from the catalog;
+ * nothing price-related is taken from the browser.
+ * Returns an error `code` that the client maps to a translated message.
+ */
+export async function createSubsidyQuoteAction(
+  _prev: SubsidyQuoteState | null,
+  formData: FormData,
+): Promise<SubsidyQuoteState> {
+  try {
+    return await createInner(formData);
+  } catch (err) {
+    console.error("createSubsidyQuoteAction failed:", err);
+    return { ok: false, code: "server" };
+  }
+}
+
+async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
+  const parsed = subsidyQuoteSchema.safeParse({
+    phone: normalisePhone(String(formData.get("phone") ?? "")),
+    fullName: formData.get("fullName"),
+    contactEmail: formData.get("contactEmail"),
+    address: formData.get("address"),
+    utility: formData.get("utility"),
+    mapLink: formData.get("mapLink"),
+    sizeKw: formData.get("sizeKw"),
+    inverterId: formData.get("inverterId"),
+    batteryId: formData.get("batteryId") || undefined,
+    extraPanels: formData.get("extraPanels") ?? 0,
+    applySubsidy: formData.get("applySubsidy") === "true",
+    consent: formData.get("consent") === "true",
+  });
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message ?? "invalid";
+    return { ok: false, code: first };
+  }
+  const data = parsed.data;
+
+  const files: { kind: (typeof UPLOAD_KINDS)[number]; file: File }[] = [];
+  for (const kind of UPLOAD_KINDS) {
+    const f = formData.get(`file_${kind}`);
+    if (!(f instanceof File) || f.size === 0) return { ok: false, code: `file_${kind}` };
+    if (f.size > MAX_UPLOAD_BYTES) return { ok: false, code: "fileTooLarge" };
+    if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return { ok: false, code: "fileType" };
+    files.push({ kind, file: f });
+  }
+
+  let quote;
+  try {
+    quote = computeQuote({
+      sizeKw: data.sizeKw as SystemSizeKw,
+      inverterId: data.inverterId,
+      batteryId: data.batteryId,
+      extraPanels: data.extraPanels,
+      applySubsidy: data.applySubsidy,
+    });
+  } catch (e) {
+    if (e instanceof QuoteError) return { ok: false, code: "package" };
+    throw e;
+  }
+
+  const sr = getServiceRoleClient();
+  if (!sr.ok) {
+    console.error("[subsidy] Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+    return { ok: false, code: "notConfigured" };
+  }
+  const supabase = sr.client;
+
+  const { data: row, error } = await supabase
+    .from("subsidy_quotes")
+    .insert({
+      full_name: data.fullName,
+      phone: data.phone,
+      contact_email: data.contactEmail,
+      address: data.address,
+      utility: data.utility,
+      map_link: data.mapLink,
+      size_kw: quote.sizeKw,
+      inverter_id: quote.inverterId,
+      battery_id: quote.batteryId,
+      extra_panels: quote.extraPanels,
+      apply_subsidy: data.applySubsidy,
+      total_incl_vat: quote.totalInclVat,
+      pre_vat: quote.preVat,
+      vat: quote.vat,
+      subsidy: quote.subsidy,
+      customer_pays: quote.customerPays,
+      breakdown: quote,
+    })
+    .select("id, quote_no")
+    .single();
+
+  if (error || !row) {
+    console.error("subsidy_quotes insert:", error?.message);
+    return { ok: false, code: "server" };
+  }
+
+  for (const { kind, file } of files) {
+    const path = `${row.id}/${kind}-${Date.now()}${EXT[file.type] ?? ".jpg"}`;
+    const { error: upErr } = await supabase.storage
+      .from("subsidy-docs")
+      .upload(path, new Uint8Array(await file.arrayBuffer()), {
+        contentType: file.type,
+        upsert: false,
+      });
+    if (upErr) {
+      console.error("subsidy upload:", upErr.message);
+      await supabase.from("subsidy_quotes").delete().eq("id", row.id);
+      return { ok: false, code: "upload" };
+    }
+    await supabase.from("subsidy_quote_files").insert({
+      quote_id: row.id,
+      kind,
+      storage_path: path,
+    });
+  }
+
+  revalidatePath("/subsidy");
+  revalidatePath("/dashboard/subsidy");
+  return { ok: true, quoteId: row.id, quoteNo: Number(row.quote_no) };
+}

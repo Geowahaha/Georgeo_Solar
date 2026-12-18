@@ -5,6 +5,7 @@ import { LanguageSwitcher } from "@/components/marketing/language-switcher";
 export async function MarketingHeader() {
   const t = await getTranslations("Header");
   const nav = [
+    { href: "/subsidy", label: t("subsidy") },
     { href: "/projects", label: t("projects") },
     { href: "/quote", label: t("order") },
     { href: "/login", label: t("account") },
@@ -21,11 +22,15 @@ export async function MarketingHeader() {
         </Link>
         <div className="flex items-center gap-6 sm:gap-10">
           <nav className="flex items-center gap-6 sm:gap-10">
-            {nav.map((item) => (
+            {nav.map((item, i) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="text-[13px] font-medium tracking-[0.04em] text-white/90 uppercase hover:text-white"
+                className={
+                  // On phones only the first link (subsidy quote) fits next to the brand.
+                  (i === 0 ? "" : "hidden sm:inline ") +
+                  "text-[13px] font-medium tracking-[0.04em] text-white/90 uppercase hover:text-white"
+                }
               >
                 {item.label}
               </Link>
