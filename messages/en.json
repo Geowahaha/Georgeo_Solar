@@ -231,7 +231,8 @@
     "locationPinned": "Your roof location is pinned from the home page. Please check the address.",
     "siteLabel": "House & roof location",
     "sizeRecommended": "Recommended for your roof",
-    "sizeTooBig": "Our analysis fits about {n} panels on your roof. This size may need more space; we'll confirm at the survey."
+    "sizeTooBig": "Our analysis fits about {n} panels on your roof. This size may need more space; we'll confirm at the survey.",
+    "savingsNoteSite": "Based on sunlight at your pinned roof, {yield} kWh per kWp per year, at {tariff} THB per kWh. Actual results depend on your roof and usage."
   },
   "Locator": {
     "mapLabel": "Satellite map to pin your roof",

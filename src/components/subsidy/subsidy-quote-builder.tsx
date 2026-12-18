@@ -577,21 +577,26 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                 <p className="text-xs text-neutral-300">{t("youPay")}</p>
                 <p className="text-3xl font-bold text-amber-300">{thb(quote.customerPays)}</p>
               </div>
-              <div className="rounded-xl border border-white/10 p-3 text-xs text-neutral-300">
-                <p className="font-semibold text-white">{t("savingsTitle")}</p>
-                <p className="mt-1">
-                  {t("savingsYear", {
-                    kwh: formatThb(quote.estAnnualKwh, locale),
-                    thb: thb(quote.estAnnualSavingsThb),
-                  })}
-                </p>
-                <p>
-                  {quote.paybackYears > 0 ? t("payback", { years: quote.paybackYears }) : t("paybackFree")}
-                </p>
-                <p className="mt-1 text-neutral-500">
-                  {t("savingsNote", { yield: formatThb(YIELD_KWH_PER_KWP_YEAR, locale), tariff: TARIFF_THB_PER_KWH })}
-                </p>
-              </div>
+              {(() => {
+                // Use the satellite sunlight for this roof when we have it.
+                const yieldKwh = site?.yieldKwhPerKwp ?? YIELD_KWH_PER_KWP_YEAR;
+                const kwh = Math.round(quote.dcKwp * yieldKwh);
+                const savings = Math.round(kwh * TARIFF_THB_PER_KWH);
+                const payback = savings > 0 && quote.customerPays > 0 ? Math.round((quote.customerPays / savings) * 10) / 10 : 0;
+                return (
+                  <div className="rounded-xl border border-white/10 p-3 text-xs text-neutral-300">
+                    <p className="font-semibold text-white">{t("savingsTitle")}</p>
+                    <p className="mt-1">{t("savingsYear", { kwh: formatThb(kwh, locale), thb: thb(savings) })}</p>
+                    <p>{payback > 0 ? t("payback", { years: payback }) : t("paybackFree")}</p>
+                    <p className="mt-1 text-neutral-500">
+                      {t(site ? "savingsNoteSite" : "savingsNote", {
+                        yield: formatThb(yieldKwh, locale),
+                        tariff: TARIFF_THB_PER_KWH,
+                      })}
+                    </p>
+                  </div>
+                );
+              })()}
               <label className="flex items-start gap-2 text-xs text-neutral-300">
                 <input
                   type="checkbox"
