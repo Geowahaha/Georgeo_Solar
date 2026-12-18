@@ -4,6 +4,7 @@ import {
   TARIFF_THB_PER_KWH,
   VAT_RATE,
   YIELD_KWH_PER_KWP_YEAR,
+  PROGRAM,
   getBattery,
   getInverter,
   getSize,
@@ -34,7 +35,15 @@ export type QuoteBreakdown = {
   preVat: number;
   vat: number;
   subsidy: number;
+  /** Net cost after the subsidy. */
   customerPays: number;
+  /**
+   * How the state pays the subsidy (no loan): "vendor" = straight to the installer for
+   * 3–4.99 kWp, "promptpay" = refunded to the customer for 5–10 kWp. null = no subsidy.
+   */
+  subsidyPayout: "vendor" | "promptpay" | null;
+  /** What the customer pays the installer up front. */
+  upfrontThb: number;
   estAnnualKwh: number;
   estAnnualSavingsThb: number;
   /** Years to recover what the customer pays; 0 when nothing to pay. */
@@ -93,6 +102,9 @@ export function computeQuote(sel: QuoteSelection): QuoteBreakdown {
 
   const panels = size.basePanels + extra;
   const dcKwp = round2((panels * PANEL.watt) / 1000);
+  const subsidyPayout =
+    subsidy > 0 ? (dcKwp < PROGRAM.directToVendorBelowKwp ? "vendor" : "promptpay") : null;
+  const upfrontThb = subsidyPayout === "promptpay" ? totalInclVat : customerPays;
   const estAnnualKwh = Math.round(dcKwp * YIELD_KWH_PER_KWP_YEAR);
   const estAnnualSavingsThb = Math.round(estAnnualKwh * TARIFF_THB_PER_KWH);
   const paybackYears =
@@ -114,6 +126,8 @@ export function computeQuote(sel: QuoteSelection): QuoteBreakdown {
     vat,
     subsidy,
     customerPays,
+    subsidyPayout,
+    upfrontThb,
     estAnnualKwh,
     estAnnualSavingsThb,
     paybackYears,

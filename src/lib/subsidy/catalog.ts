@@ -63,10 +63,35 @@ export const PANEL = {
   widthM: 1.134,
 };
 
+/**
+ * Official "โซลาร์ภาคประชาชน" rules (PEA People Solar, https://peoplesolar.pea.co.th/project,
+ * checked 2026-12-18):
+ * - 3–10 kWp per meter (new or added capacity), panels + inverter, residential meter type 1.
+ * - Subsidy = actual equipment + installation cost, capped at 75,000 THB per person (PEA + MEA).
+ * - 3–4.99 kWp, no loan: the state pays the installer directly, customer pays only the rest.
+ * - 5–10 kWp, no loan: customer pays in full, the state refunds them via PromptPay.
+ * - With a program loan (2.5%/yr, 7–9 yrs): the state pays the bank.
+ * - Tax invoices dated from 27 Oct 2569; connection request by 31 Aug 2570; connected by 30 Sep 2570.
+ */
+export const PROGRAM = {
+  minKwp: 3,
+  maxKwp: 10,
+  /** Below this the subsidy goes straight to the installer. */
+  directToVendorBelowKwp: 5,
+  loanRatePct: 2.5,
+  loanYears: "7–9",
+  invoiceFrom: "2026-10-27",
+  connectionRequestBy: "2027-08-31",
+  connectedBy: "2027-09-30",
+  officialUrl: "https://peoplesolar.pea.co.th/",
+} as const;
+
 export const SYSTEM_SIZES: SystemSize[] = [
+  // 3 kW stays under 5 kWp so the subsidy is paid to JDSOLAR and the customer pays only the rest.
   { kw: 3, basePanels: 5, maxKwp: 4.99, subsidyEligible: true },
-  { kw: 5, basePanels: 8, maxKwp: 6.99, subsidyEligible: false },
-  { kw: 10, basePanels: 16, maxKwp: 12.99, subsidyEligible: false },
+  { kw: 5, basePanels: 8, maxKwp: 10, subsidyEligible: true },
+  // 15 × 640 W = 9.6 kWp — the program caps a meter at 10 kWp.
+  { kw: 10, basePanels: 15, maxKwp: 10, subsidyEligible: true },
 ];
 
 export const INVERTERS: Inverter[] = [
