@@ -251,7 +251,7 @@
     "trust": "{count} customers have requested a quote",
     "foundTitle": "Is this your roof?",
     "dragHint": "Drag the pin onto your roof",
-    "dragHintAccuracy": "Accurate to about ±{m} m · drag the pin onto your roof",
+    "dragHintAccuracy": "Accuracy ±{m} · drag the pin onto your roof",
     "estSystem": "Starter system",
     "estSavings": "Saves / year",
     "estPay": "You pay",
@@ -262,8 +262,10 @@
     "error": {
       "denied": "Location permission is blocked. Allow it in your browser, or search an address / tap the map.",
       "unavailable": "Couldn't get your location. Try again, or search an address / tap the map.",
-      "unsupported": "Location isn't available on this device. Search an address or tap the map instead."
-    }
+      "unsupported": "Location isn't available on this device. Search an address or tap the map instead.",
+      "coarse": "This device can only give a rough location (from the internet, not GPS). Search your address, tap your home on the map, or open this page on your phone."
+    },
+    "foundTitleApprox": "Approximate location. Tap or drag the pin onto your roof"
   },
   "RoofMap": {
     "useLocation": "Use my current location",
@@ -274,7 +276,7 @@
     "zoomOk": "Good zoom, roof visible",
     "zoomMore": "Zoom in more to see the roof",
     "zoomToRoof": "Zoom to roof",
-    "accuracy": "GPS accurate to ±{m} m · drag the pin onto your roof",
+    "accuracy": "Location accuracy ±{m}. Drag the pin onto your roof",
     "drawHelp": "Tap each corner of your roof",
     "drawPoints": "{n} points",
     "m2": "m²",
@@ -323,8 +325,11 @@
     "error": {
       "denied": "Location permission is blocked. Allow it, or search an address / tap the map.",
       "unavailable": "Couldn't get your location. Try again, or search an address / tap the map.",
-      "unsupported": "Location isn't available on this device. Search an address or tap the map instead."
-    }
+      "unsupported": "Location isn't available on this device. Search an address or tap the map instead.",
+      "coarse": "This device can only give a rough location (from the internet, not GPS). Search your address, tap your home on the map, or open this page on your phone and use current location."
+    },
+    "confirmPin": "Location is approximate. Tap or drag the pin onto your roof",
+    "refining": "Improving your location… now ±{m}"
   },
   "Program": {
     "eyebrow": "Official People Solar program rules",

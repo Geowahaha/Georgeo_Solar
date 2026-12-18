@@ -89,7 +89,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
   const [site, setSite] = useState<SiteInfo | null>(null);
   const [address, setAddress] = useState(initialLocation?.address ?? "");
   /** Once the customer edits the address we never overwrite it from the map. */
-  const addressTouched = useRef(Boolean(initialLocation?.address));
+  const addressTouched = useRef(false);
   const lastGeocoded = useRef<string | null>(null);
 
   // The map comes first: when the pin moves, fill the address and guess MEA/PEA for them.
