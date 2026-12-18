@@ -11,9 +11,10 @@ import {
   subsidyQuoteSchema,
 } from "@/lib/subsidy/schema";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
+import { newQuoteNo, quotesBucket, saveQuoteR2 } from "@/lib/subsidy/r2-store";
 
 export type SubsidyQuoteState =
-  | { ok: true; quoteId: string; quoteNo: number }
+  | { ok: true; quoteId: string; quoteNo: string }
   | { ok: false; code: string };
 
 const EXT: Record<string, string> = {
@@ -43,16 +44,19 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const parsed = subsidyQuoteSchema.safeParse({
     phone: normalisePhone(String(formData.get("phone") ?? "")),
     fullName: formData.get("fullName"),
-    contactEmail: formData.get("contactEmail"),
-    address: formData.get("address"),
+    contactEmail: String(formData.get("contactEmail") ?? "").trim(),
+    lineId: String(formData.get("lineId") ?? "").trim(),
+    address: String(formData.get("address") ?? "").trim(),
     utility: formData.get("utility"),
-    mapLink: formData.get("mapLink"),
+    mapLink: String(formData.get("mapLink") ?? "").trim(),
     site: formData.get("site") || undefined,
     sizeKw: formData.get("sizeKw"),
     inverterId: formData.get("inverterId"),
     batteryId: formData.get("batteryId") || undefined,
     extraPanels: formData.get("extraPanels") ?? 0,
     applySubsidy: formData.get("applySubsidy") === "true",
+    rightStatus: formData.get("rightStatus") || undefined,
+    registrationHelp: formData.get("registrationHelp") === "true",
     consent: formData.get("consent") === "true",
   });
   if (!parsed.success) {
@@ -64,7 +68,8 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const files: { kind: (typeof UPLOAD_KINDS)[number]; file: File }[] = [];
   for (const kind of UPLOAD_KINDS) {
     const f = formData.get(`file_${kind}`);
-    if (!(f instanceof File) || f.size === 0) return { ok: false, code: `file_${kind}` };
+    // Photos are optional: the customer can send them later on LINE or at the survey.
+    if (!(f instanceof File) || f.size === 0) continue;
     if (f.size > MAX_UPLOAD_BYTES) return { ok: false, code: "fileTooLarge" };
     if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return { ok: false, code: "fileType" };
     files.push({ kind, file: f });
@@ -77,17 +82,49 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
       inverterId: data.inverterId,
       batteryId: data.batteryId,
       extraPanels: data.extraPanels,
-      applySubsidy: data.applySubsidy,
+      applySubsidy: data.applySubsidy && data.rightStatus !== "none",
     });
   } catch (e) {
     if (e instanceof QuoteError) return { ok: false, code: "package" };
     throw e;
   }
 
+  const breakdown = {
+    ...quote,
+    site: data.site,
+    rightStatus: data.rightStatus,
+    lineId: data.lineId || null,
+    // Sales follow-up: call and walk the customer through People Solar registration.
+    registrationHelp: data.rightStatus === "not_yet" && data.registrationHelp,
+  };
+
   const sr = getServiceRoleClient();
   if (!sr.ok) {
-    console.error("[subsidy] Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
-    return { ok: false, code: "notConfigured" };
+    // No Supabase yet: keep the quote on Cloudflare R2 so the customer always gets it.
+    const bucket = await quotesBucket();
+    if (!bucket) {
+      console.error("[subsidy] Neither Supabase nor the QUOTES_BUCKET R2 binding is configured");
+      return { ok: false, code: "notConfigured" };
+    }
+    const id = crypto.randomUUID();
+    const quoteNo = newQuoteNo();
+    await saveQuoteR2(
+      bucket,
+      {
+        id,
+        quoteNo,
+        createdAt: new Date().toISOString(),
+        fullName: data.fullName,
+        phone: data.phone,
+        contactEmail: data.contactEmail,
+        address: data.address,
+        utility: data.utility,
+        mapLink: data.mapLink,
+        breakdown,
+      },
+      files.map(({ kind, file }) => ({ kind, file, ext: EXT[file.type] ?? ".jpg" })),
+    );
+    return { ok: true, quoteId: id, quoteNo };
   }
   const supabase = sr.client;
 
@@ -111,7 +148,7 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
       subsidy: quote.subsidy,
       customer_pays: quote.customerPays,
       // Site + satellite roof analysis travel with the quote for the survey team.
-      breakdown: { ...quote, site: data.site },
+      breakdown,
     })
     .select("id, quote_no")
     .single();
@@ -143,5 +180,5 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
 
   revalidatePath("/subsidy");
   revalidatePath("/dashboard/subsidy");
-  return { ok: true, quoteId: row.id, quoteNo: Number(row.quote_no) };
+  return { ok: true, quoteId: row.id, quoteNo: `JD-${String(row.quote_no).padStart(5, "0")}` };
 }

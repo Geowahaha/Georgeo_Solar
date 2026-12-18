@@ -2,11 +2,12 @@
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus, MapPin } from "lucide-react";
+import { ExternalLink, CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus, MapPin, FileText, MessageCircle } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   BATTERIES,
   BUDGET_RANGES,
+  COMPANY,
   INCLUDED_SERVICES,
   PANEL,
   SUBSIDY_THB,
@@ -29,6 +30,9 @@ import { cn } from "@/lib/utils";
 import { RoofPinMap, type SiteInfo } from "./roof-pin-map";
 import { formatThb } from "./format";
 
+const RIGHT_STATUSES = ["registered", "not_yet", "none"] as const;
+type RightStatus = (typeof RIGHT_STATUSES)[number];
+
 const inputClass =
   "w-full rounded-lg border border-white/15 bg-neutral-950 px-3 py-2.5 text-[15px] text-white placeholder:text-neutral-500 focus:border-amber-400/70 focus:ring-2 focus:ring-amber-400/20 focus:outline-none";
 
@@ -43,11 +47,23 @@ function StepHeading({ n, title }: { n: number; title: string }) {
   );
 }
 
-function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+function Field({
+  label,
+  children,
+  hint,
+  optional,
+}: {
+  label: string;
+  children: React.ReactNode;
+  hint?: string;
+  /** Shown as "(optional)" in grey instead of the required star. */
+  optional?: string;
+}) {
   return (
     <label className="block space-y-1.5">
       <span className="text-sm font-medium text-neutral-200">
-        {label} <span className="text-amber-400">*</span>
+        {label}{" "}
+        {optional ? <span className="text-neutral-500">{optional}</span> : <span className="text-amber-400">*</span>}
       </span>
       {children}
       {hint ? <span className="block text-xs text-neutral-500">{hint}</span> : null}
@@ -78,11 +94,19 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
     initialLocation ? guessUtility(initialLocation.address) : "MEA",
   );
   const [sizeKw, setSizeKw] = useState<SystemSizeKw>(3);
-  const [budget, setBudget] = useState<BudgetRangeId>("all");
+  // The budget filter was dropped to keep the page simple; every package shows.
+  const budget: BudgetRangeId = "all";
   const [inverterId, setInverterId] = useState<string>(invertersForSize(3)[0].id);
   const [batteryId, setBatteryId] = useState<string | null>(null);
   const [extraPanels, setExtraPanels] = useState(0);
-  const [applySubsidy, setApplySubsidy] = useState(true);
+  /**
+   * People Solar right: "registered" = already has it (screenshot required),
+   * "not_yet" = we show how to register and JDSOLAR can do it for them,
+   * "none" = not using the subsidy (e.g. not eligible or taking the tax deduction).
+   */
+  const [rightStatus, setRightStatus] = useState<RightStatus>("registered");
+  const [registrationHelp, setRegistrationHelp] = useState(true);
+  const applySubsidy = rightStatus !== "none";
   const [consent, setConsent] = useState(false);
   const [previews, setPreviews] = useState<Partial<Record<UploadKind, string>>>({});
   const [clientError, setClientError] = useState<string | null>(null);
@@ -175,6 +199,8 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
         >
           {t("viewQuote")}
         </Link>
+        <p className="mt-6 text-sm text-neutral-400">{t("successNext")}</p>
+        <LineButton className="mt-3" />
       </div>
     );
   }
@@ -190,11 +216,10 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
     const fd = new FormData(e.currentTarget);
     for (const kind of UPLOAD_KINDS) {
       const f = fd.get(`file_${kind}`);
-      if (!(f instanceof File) || f.size === 0) return `file_${kind}`;
+      if (!(f instanceof File) || f.size === 0) continue; // photos are optional
       if (f.size > MAX_UPLOAD_BYTES) return "fileTooLarge";
       if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return "fileType";
     }
-    if (!site) return "mapLink";
     if (!consent) return "consent";
     return null;
   };
@@ -260,7 +285,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
         const fd = new FormData(e.currentTarget);
         startTransition(() => formAction(fd));
       }}
-      className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]"
+      className="grid gap-8 pb-20 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-0"
     >
       <input type="hidden" name="utility" value={utility} />
       <input type="hidden" name="sizeKw" value={sizeKw} />
@@ -268,6 +293,8 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
       <input type="hidden" name="batteryId" value={isHybrid && batteryId ? batteryId : ""} />
       <input type="hidden" name="extraPanels" value={Math.min(extraPanels, cap)} />
       <input type="hidden" name="applySubsidy" value={String(applySubsidy && size.subsidyEligible)} />
+      <input type="hidden" name="rightStatus" value={rightStatus} />
+      <input type="hidden" name="registrationHelp" value={String(rightStatus === "not_yet" && registrationHelp)} />
       <input type="hidden" name="consent" value={String(consent)} />
 
       <div className="space-y-8">
@@ -276,7 +303,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
           <StepHeading n={1} title={t("step1")} />
           <div className="mb-6">
               <p className="mb-1 text-sm font-medium text-neutral-200">
-                {t("siteLabel")} <span className="text-amber-400">*</span>
+                {t("siteLabel")}
               </p>
               {initialLocation ? (
                 <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
@@ -289,86 +316,25 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                 onChange={onSiteChange}
               />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("phone")}>
-              <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder={t("phonePlaceholder")} className={inputClass} />
-            </Field>
-            <Field label={t("fullName")}>
-              <input name="fullName" required autoComplete="name" className={inputClass} />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field label={t("email")}>
-                <input name="contactEmail" type="email" required autoComplete="email" className={inputClass} />
-              </Field>
-            </div>
-            <div className="sm:col-span-2">
-              <Field label={t("address")}>
-                <textarea
-                  name="address"
-                  required
-                  rows={2}
-                  autoComplete="street-address"
-                  value={address}
-                  onChange={(e) => {
-                    addressTouched.current = true;
-                    setAddress(e.target.value);
-                  }}
-                  className={inputClass}
-                />
-              </Field>
-            </div>
-            <div className="sm:col-span-2">
-              <span className="text-sm font-medium text-neutral-200">
-                {t("utility")} <span className="text-amber-400">*</span>
-              </span>
-              <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-                {(["MEA", "PEA"] as const).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => setUtility(u)}
-                    aria-pressed={utility === u}
-                    className={cn(
-                      "rounded-lg border px-3 py-2.5 text-left text-sm",
-                      utility === u ? "border-amber-400 bg-amber-400/10" : "border-white/15 hover:border-white/30",
-                    )}
-                  >
-                    {t(`utility${u}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
-            {UPLOAD_KINDS.map((kind) => (
-              <label key={kind} className="block cursor-pointer">
-                <span className="block min-h-[4em] sm:min-h-[2.5em] text-xs font-medium text-neutral-200 sm:text-sm">
-                  {uploadLabels[kind]} <span className="text-amber-400">*</span>
-                </span>
-                <div className="mt-1.5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-neutral-950 hover:border-amber-400/60">
-                  {previews[kind] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previews[kind]} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="p-2 text-center text-[11px] text-neutral-400 sm:text-xs">
-                      <ImagePlus className="mx-auto mb-2 h-6 w-6" />
-                      {t("uploadTap")}
-                      <span className="hidden text-neutral-500 sm:block">{t("uploadHint")}</span>
-                    </div>
+          <div className="mt-5">
+            <span className="text-sm font-medium text-neutral-200">{t("utility")}</span>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {(["MEA", "PEA"] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setUtility(u)}
+                  aria-pressed={utility === u}
+                  className={cn(
+                    "rounded-lg border px-3 py-2.5 text-left text-sm",
+                    utility === u ? "border-amber-400 bg-amber-400/10" : "border-white/15 hover:border-white/30",
                   )}
-                </div>
-                <input
-                  type="file"
-                  name={`file_${kind}`}
-                  accept={ALLOWED_UPLOAD_TYPES.join(",")}
-                  className="sr-only"
-                  onChange={(e) => onFile(kind, e.target.files?.[0])}
-                />
-              </label>
-            ))}
+                >
+                  {t(`utility${u}`)}
+                </button>
+              ))}
+            </div>
           </div>
-          <p className="mt-2 text-xs text-neutral-500 sm:hidden">{t("uploadHint")}</p>
         </section>
 
         {/* Step 2 */}
@@ -407,23 +373,6 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
               {t("sizeTooBig", { n: site.panelsFit })}
             </p>
           ) : null}
-          <p className="mt-6 mb-2 text-sm font-medium text-neutral-200">{t("budgetLabel")}</p>
-          <div className="flex flex-wrap gap-2">
-            {BUDGET_RANGES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setBudget(r.id)}
-                aria-pressed={budget === r.id}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 text-sm",
-                  budget === r.id ? "border-amber-400 bg-amber-400 text-black" : "border-white/15 text-neutral-300 hover:border-white/30",
-                )}
-              >
-                {t(`budget_${r.id}`)}
-              </button>
-            ))}
-          </div>
         </section>
 
         {/* Step 3 */}
@@ -529,6 +478,162 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
             </ul>
           </div>
         </section>
+
+        {/* Step 4: only name + phone are required to get the full quote */}
+        <section id="get-quote" className="scroll-mt-24 rounded-2xl border border-amber-400/40 bg-neutral-900/60 p-5 sm:p-7">
+          <StepHeading n={4} title={t("step4")} />
+          <p className="-mt-2 mb-5 text-sm text-neutral-400">{t("step4Intro")}</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("fullName")}>
+              <input name="fullName" required autoComplete="name" className={inputClass} />
+            </Field>
+            <Field label={t("phone")}>
+              <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder={t("phonePlaceholder")} className={inputClass} />
+            </Field>
+            <Field label={t("lineId")} optional={t("optional")}>
+              <input name="lineId" autoComplete="off" placeholder={t("lineIdPlaceholder")} className={inputClass} />
+            </Field>
+            <Field label={t("emailShort")} optional={t("optional")}>
+              <input name="contactEmail" type="email" autoComplete="email" className={inputClass} />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={t("address")} optional={t("optional")}>
+                <textarea
+                  name="address"
+                  rows={2}
+                  autoComplete="street-address"
+                  value={address}
+                  onChange={(e) => {
+                    addressTouched.current = true;
+                    setAddress(e.target.value);
+                  }}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <p className="text-sm font-medium text-neutral-200">
+              {t("rightLabel")}
+            </p>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+              {RIGHT_STATUSES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setRightStatus(st)}
+                  aria-pressed={rightStatus === st}
+                  className={cn(
+                    "rounded-lg border px-3 py-2.5 text-left text-sm",
+                    rightStatus === st ? "border-amber-400 bg-amber-400/10" : "border-white/15 hover:border-white/30",
+                  )}
+                >
+                  {t(`right_${st}`)}
+                </button>
+              ))}
+            </div>
+            {rightStatus === "not_yet" ? (
+              <div className="mt-3 space-y-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-4 text-sm">
+                <p className="font-semibold text-emerald-300">{t("regTitle")}</p>
+                <p className="text-neutral-300">{t("regIntro")}</p>
+                <ol className="list-decimal space-y-1 pl-5 text-neutral-300">
+                  {(["regStep1", "regStep2", "regStep3", "regStep4", "regStep5"] as const).map((k) => (
+                    <li key={k}>{t(k)}</li>
+                  ))}
+                </ol>
+                <p className="text-xs text-neutral-400">{t("regNeed")}</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <a
+                    href={PROGRAM.registerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 font-semibold text-white hover:bg-white/15"
+                  >
+                    {t("regOpen")} <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+                <label className="flex items-start gap-2 rounded-lg bg-black/30 p-3 text-neutral-200">
+                  <input
+                    type="checkbox"
+                    checked={registrationHelp}
+                    onChange={(e) => setRegistrationHelp(e.target.checked)}
+                    className="mt-0.5 accent-amber-400"
+                  />
+                  <span>
+                    <span className="font-semibold">{t("regHelp")}</span>
+                    <span className="block text-xs text-neutral-400">{t("regHelpBody")}</span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
+            {rightStatus === "none" ? (
+              <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs text-neutral-400">{t("rightNoneNote")}</p>
+            ) : null}
+          </div>
+
+
+          <details className="mt-6 rounded-xl border border-white/10 bg-neutral-950/50 p-4">
+            <summary className="cursor-pointer text-sm font-medium text-neutral-200">
+              {t("photosLater")} <span className="text-neutral-500">{t("optional")}</span>
+            </summary>
+            <p className="mt-2 text-xs text-neutral-400">{t("photosLaterBody")}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-4">
+            {UPLOAD_KINDS.map((kind) => (
+              <label key={kind} className="block cursor-pointer">
+                <span className="block min-h-[4em] sm:min-h-[2.5em] text-xs font-medium text-neutral-200 sm:text-sm">
+                  {uploadLabels[kind]}{" "}
+
+                </span>
+                <div className="mt-1.5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-neutral-950 hover:border-amber-400/60">
+                  {previews[kind] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={previews[kind]} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="p-2 text-center text-[11px] text-neutral-400 sm:text-xs">
+                      <ImagePlus className="mx-auto mb-2 h-6 w-6" />
+                      {t("uploadTap")}
+                      <span className="hidden text-neutral-500 sm:block">{t("uploadHint")}</span>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="file"
+                  name={`file_${kind}`}
+                  accept={ALLOWED_UPLOAD_TYPES.join(",")}
+                  className="sr-only"
+                  onChange={(e) => onFile(kind, e.target.files?.[0])}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-neutral-500 sm:hidden">{t("uploadHint")}</p>
+          </details>
+
+          <label className="mt-6 flex items-start gap-2 text-xs text-neutral-300">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-0.5 accent-amber-400"
+            />
+            {t("consent")}
+          </label>
+          {errorText ? (
+            <p role="alert" className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
+              {errorText}
+            </p>
+          ) : null}
+          <button
+            type="submit"
+            disabled={isPending}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3.5 text-base font-semibold text-black hover:bg-amber-300 disabled:opacity-60"
+          >
+            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+            {isPending ? t("submitting") : t("submit")}
+          </button>
+          <LineButton className="mt-3" />
+        </section>
       </div>
 
       {/* Summary */}
@@ -565,19 +670,13 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                 <Row label={t("vat")} value={thb(quote.vat, 2)} />
                 <Row label={t("total")} value={thb(quote.totalInclVat, 2)} strong />
                 {quote.subsidy > 0 ? (
-                  <Row label={t("subsidy")} value={`-${thb(quote.subsidy, 2)}`} accent />
+                  <Row
+                    label={rightStatus === "not_yet" ? t("subsidyPending") : t("subsidy")}
+                    value={`-${thb(quote.subsidy, 2)}`}
+                    accent
+                  />
                 ) : null}
               </dl>
-              <label className="flex items-start gap-2 text-xs text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={applySubsidy && size.subsidyEligible}
-                  disabled={!size.subsidyEligible || SUBSIDY_THB === 0}
-                  onChange={(e) => setApplySubsidy(e.target.checked)}
-                  className="mt-0.5 accent-amber-400"
-                />
-                <span>{t("applySubsidy")}</span>
-              </label>
               {quote.subsidyPayout === "promptpay" ? (
                 <div className="space-y-2 rounded-xl bg-amber-400/10 p-4">
                   <div className="text-center">
@@ -621,35 +720,60 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                   </div>
                 );
               })()}
-              <label className="flex items-start gap-2 text-xs text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 accent-amber-400"
-                />
-                {t("consent")}
-              </label>
-              {errorText ? (
-                <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  {errorText}
-                </p>
-              ) : null}
-              <button
-                type="submit"
-                disabled={isPending}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 py-3 font-semibold text-black hover:bg-amber-300 disabled:opacity-60"
+              <a
+                href="#get-quote"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 py-3 font-semibold text-black hover:bg-amber-300"
               >
-                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {isPending ? t("submitting") : t("submit")}
-              </button>
+                <FileText className="h-4 w-4" />
+                {t("getFullQuote")}
+              </a>
             </div>
           ) : (
             <p className="p-5 text-sm text-neutral-400">{t("noPackages")}</p>
           )}
         </div>
       </aside>
+
+      {/* Phone: keep the price and the next step always in reach */}
+      {quote ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-neutral-950/95 px-4 py-3 backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] text-neutral-400">
+                {quote.subsidyPayout === "promptpay" ? t("netCost") : t("youPay")}
+              </p>
+              <p className="text-lg font-bold text-amber-300">{thb(quote.customerPays)}</p>
+            </div>
+            <a
+              href="#get-quote"
+              className="rounded-lg bg-amber-400 px-4 py-2.5 text-sm font-semibold text-black"
+            >
+              {t("getFullQuote")}
+            </a>
+          </div>
+        </div>
+      ) : null}
     </form>
+  );
+}
+
+/** One-tap "add JDSOLAR on LINE". Hidden until the LINE ID is set in catalog.ts. */
+function LineButton({ className }: { className?: string }) {
+  const t = useTranslations("Subsidy");
+  if (!COMPANY.lineId) return null;
+  return (
+    <a
+      href={`https://line.me/R/ti/p/${encodeURIComponent(COMPANY.lineId)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(
+        "flex w-full items-center justify-center gap-2 rounded-xl bg-[#06C755] py-3 font-semibold text-white hover:brightness-110",
+        className,
+      )}
+    >
+      <MessageCircle className="h-4 w-4" />
+      {t("lineAdd")}
+    </a>
   );
 }
 
