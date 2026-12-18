@@ -13,18 +13,28 @@ const tone: Record<string, string> = {
   suspended: "bg-red-500/15 text-red-300",
 };
 
-export default async function AdminInstallersPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function AdminInstallersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as never) ? sp.status! : "pending";
+  const q = (sp.q ?? "").trim().slice(0, 80);
   const db = marketDb();
   if (!db) return <p className="p-8 text-slate-400">Supabase is not configured.</p>;
 
   const [{ data }, counts] = await Promise.all([
-    db
-      .from("installers")
-      .select("id, slug, business_name, contact_name, phone, province, status, rating_avg, review_count, created_at")
-      .eq("status", status)
-      .order("created_at", { ascending: status === "pending" }),
+    (() => {
+      let iq = db
+        .from("installers")
+        .select("id, slug, business_name, contact_name, phone, province, status, rating_avg, review_count, created_at")
+        .order("created_at", { ascending: status === "pending" });
+      if (q) {
+        // Search across all statuses: shop, contact, phone, province.
+        const safe = q.replace(/[%_,()]/g, " ");
+        iq = iq.or(`business_name.ilike.%${safe}%,contact_name.ilike.%${safe}%,phone.ilike.%${safe}%,province.ilike.%${safe}%`);
+      } else {
+        iq = iq.eq("status", status);
+      }
+      return iq;
+    })(),
     Promise.all(
       STATUSES.map(async (s) => {
         const { count } = await db.from("installers").select("id", { count: "exact", head: true }).eq("status", s);
@@ -39,12 +49,16 @@ export default async function AdminInstallersPage({ searchParams }: { searchPara
         <h1 className="text-2xl font-semibold tracking-tight">Installers</h1>
         <p className="text-sm text-slate-400">Check documents, then verify. Only verified installers get leads and a public storefront.</p>
       </div>
+      <form method="get" className="flex gap-2">
+        <input name="q" defaultValue={q} placeholder="Search shop, contact, phone or province" className="w-80 rounded-md border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm" />
+        <button className="rounded-md bg-slate-700 px-3 py-1.5 text-sm">Search</button>
+      </form>
       <div className="flex flex-wrap gap-2">
         {counts.map(([s, n]) => (
           <Link
             key={s}
             href={`/dashboard/installers?status=${s}`}
-            className={`rounded-full px-3 py-1 text-sm capitalize ${s === status ? "bg-white text-black" : "bg-slate-800 text-slate-300"}`}
+            className={`rounded-full px-3 py-1 text-sm capitalize ${s === status && !q ? "bg-white text-black" : "bg-slate-800 text-slate-300"}`}
           >
             {s} ({n})
           </Link>

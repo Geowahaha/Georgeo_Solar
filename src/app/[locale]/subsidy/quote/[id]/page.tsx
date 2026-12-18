@@ -8,6 +8,7 @@ import { BATTERIES, COMPANY, INCLUDED_SERVICES, PANEL, getInverter } from "@/lib
 import type { QuoteBreakdown } from "@/lib/subsidy/calc";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
 import { getQuoteR2 } from "@/lib/subsidy/r2-store";
+import { NearbyInstallers } from "@/components/marketplace/nearby-installers";
 
 type LoadedQuote = {
   quote_label: string;
@@ -164,6 +165,7 @@ export default async function SubsidyQuotePage({ params }: Props) {
           </Link>
         </div>
       </div>
+      <NearbyInstallers quoteId={id} locale={locale} />
     </div>
   );
 }

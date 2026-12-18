@@ -26,6 +26,9 @@ export type InstallerRow = {
   engineer_license_no: string | null;
   pea_vendor_code: string | null;
   mea_vendor_code: string | null;
+  base_lat: number | null;
+  base_lng: number | null;
+  service_radius_km: number;
   logo_path: string | null;
   cover_path: string | null;
   status: InstallerStatus;
@@ -56,6 +59,7 @@ export type MarketLeadRow = {
   message: string | null;
   details: Record<string, unknown>;
   status: "open" | "closed" | "cancelled";
+  on_job_board: boolean;
   created_at: string;
 };
 
@@ -76,6 +80,20 @@ export type LeadOfferRow = {
   dispute_reason: string | null;
   deal_value_thb: number | null;
   review_token: string | null;
+  commission_thb: number;
+  commission_status: "none" | "due" | "paid" | "waived";
+  commission_paid_at: string | null;
+  customer_chosen_at: string | null;
+};
+
+export type JobCommentRow = {
+  id: string;
+  lead_id: string;
+  installer_id: string | null;
+  author_name: string;
+  body: string;
+  status: "published" | "hidden";
+  created_at: string;
 };
 
 export type ReviewRow = {

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import {
   acceptOfferAction,
+  claimJobAction,
   disputeFeeAction,
   replyToReviewAction,
   reportPaymentAction,
@@ -32,6 +33,21 @@ export function AcceptOfferButton({ offerId, label }: { offerId: string; label: 
   );
 }
 
+export function ClaimJobButton({ leadId, label }: { leadId: string; label: string }) {
+  // Redirects to the new lead page on success; only errors come back here.
+  const [state, action, pending] = useActionState(claimJobAction, null as ActionState | null);
+  useActionToast(state);
+  return (
+    <form action={action}>
+      <input type="hidden" name="leadId" value={leadId} />
+      <button type="submit" disabled={pending} className={primaryBtn}>
+        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {label}
+      </button>
+    </form>
+  );
+}
+
 export function OfferStatusForm({
   offerId,
   status,
@@ -44,13 +60,16 @@ export function OfferStatusForm({
   const t = useTranslations("Market.partner");
   const router = useRouter();
   const [state, action, pending] = useActionState(updateOfferStatusAction, null as ActionState | null);
+  // Controlled: React resets uncontrolled fields after a form action, which would undo the choice on an error.
+  const [st, setSt] = useState(OFFER_PIPELINE.includes(status as never) ? status : "contacted");
+  const [deal, setDeal] = useState(dealValue != null ? String(dealValue) : "");
   useActionToast(state, t("saved"), () => router.refresh());
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <input type="hidden" name="offerId" value={offerId} />
       <div>
         <label className={labelCls} htmlFor="st">{t("pipeline")}</label>
-        <select id="st" name="status" defaultValue={OFFER_PIPELINE.includes(status as never) ? status : "contacted"} className={field}>
+        <select id="st" name="status" value={st} onChange={(e) => setSt(e.target.value)} className={field}>
           {OFFER_PIPELINE.map((s) => (
             <option key={s} value={s}>
               {t(`states.${s}`)}
@@ -60,7 +79,7 @@ export function OfferStatusForm({
       </div>
       <div>
         <label className={labelCls} htmlFor="dv">{t("dealValue")}</label>
-        <input id="dv" name="dealValue" inputMode="numeric" defaultValue={dealValue ?? ""} className={field} />
+        <input id="dv" name="dealValue" inputMode="numeric" value={deal} onChange={(e) => setDeal(e.target.value)} className={field} />
       </div>
       <button type="submit" disabled={pending} className={primaryBtn}>
         {t("save")}

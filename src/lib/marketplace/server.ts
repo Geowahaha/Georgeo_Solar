@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
 import { createClient } from "@/lib/supabase/server";
 import { MARKET, detectProvince, leadFeeFor } from "./config";
+import { type LatLng, haversineKm, nearestProvince, pointOf } from "./geo";
 import type { InstallerRow, MarketLeadRow } from "./types";
 
 export const DOCS_BUCKET = "installer-docs";
@@ -49,14 +50,18 @@ export async function getMyInstaller(): Promise<{ user: SessionUser; installer: 
   return { user, installer: (data as InstallerRow | null) ?? null };
 }
 
-/** Sum of fees the installer has accepted but not paid (due or disputed). */
+/** What the installer owes and has not paid: lead fees plus success commissions. */
 export async function outstandingBalance(db: SupabaseClient, installerId: string): Promise<number> {
   const { data } = await db
     .from("lead_offers")
-    .select("fee_thb")
+    .select("fee_thb, fee_status, commission_thb, commission_status")
     .eq("installer_id", installerId)
-    .eq("fee_status", "due");
-  return (data ?? []).reduce((s, r) => s + Number(r.fee_thb), 0);
+    .or("fee_status.eq.due,commission_status.eq.due");
+  return (data ?? []).reduce(
+    (s, r) =>
+      s + (r.fee_status === "due" ? Number(r.fee_thb) : 0) + (r.commission_status === "due" ? Number(r.commission_thb) : 0),
+    0,
+  );
 }
 
 /** Lazily expire offers that were not answered in time. */
@@ -70,16 +75,90 @@ export async function expireStaleOffers(db: SupabaseClient, installerId?: string
   await q;
 }
 
+type Candidate = Pick<
+  InstallerRow,
+  | "id"
+  | "slug"
+  | "business_name"
+  | "province"
+  | "service_provinces"
+  | "base_lat"
+  | "base_lng"
+  | "service_radius_km"
+  | "rating_avg"
+  | "review_count"
+  | "lead_fee_thb"
+  | "logo_path"
+>;
+export type NearbyInstaller = Candidate & { distanceKm: number | null; covers: boolean };
+
+const CANDIDATE_COLS =
+  "id, slug, business_name, province, service_provinces, base_lat, base_lng, service_radius_km, rating_avg, review_count, lead_fee_thb, logo_path";
+
+/** Does this installer cover a job at `point` in `province`? (serves the province, or the job is within their radius) */
+function covers(c: Candidate, province: string | null, distanceKm: number | null) {
+  if (province && (c.province === province || c.service_provinces.includes(province))) return true;
+  return distanceKm != null && distanceKm <= c.service_radius_km;
+}
+
 /**
- * Offer a lead to the best matching verified installers that have not seen it yet,
- * up to MARKET.maxInstallersPerLead active offers. Match = installer serves the lead's
- * province; ranked by rating, then reviews, then fewest recent offers (spread leads fairly).
- * Returns how many new offers were created.
+ * Verified installers sorted nearest first (distance from the installer's base pin or
+ * province centre to the job pin or province centre). Ties broken by rating.
+ */
+/** Rank already-loaded installers for a job location (pure; used for lists of many leads). */
+export function rankInstallers(
+  candidates: Candidate[],
+  where: { point: LatLng | null; province: string | null },
+  opts: { limit?: number; onlyCovering?: boolean } = {},
+): NearbyInstaller[] {
+  const list = candidates.map((c) => {
+    const ip = pointOf(c.base_lat, c.base_lng, c.province);
+    const distanceKm = where.point && ip ? haversineKm(where.point, ip) : null;
+    return { ...c, distanceKm, covers: covers(c, where.province, distanceKm) };
+  });
+  const filtered = opts.onlyCovering ? list.filter((c) => c.covers) : list;
+  filtered.sort((a, b) => {
+    // 15 km bands: inside a band, the better-rated installer comes first.
+    const da = a.distanceKm == null ? 1e9 : Math.floor(a.distanceKm / 15);
+    const db_ = b.distanceKm == null ? 1e9 : Math.floor(b.distanceKm / 15);
+    return da - db_ || Number(b.rating_avg) - Number(a.rating_avg) || b.review_count - a.review_count;
+  });
+  return filtered.slice(0, opts.limit ?? 20);
+}
+
+export async function loadCandidates(db: SupabaseClient, acceptingOnly = false): Promise<Candidate[]> {
+  let q = db.from("installers").select(CANDIDATE_COLS).eq("status", "verified");
+  if (acceptingOnly) q = q.eq("accepting_leads", true);
+  const { data } = await q.limit(2000);
+  return (data ?? []) as Candidate[];
+}
+
+/**
+ * Verified installers sorted nearest first (distance from the installer's base pin or
+ * province centre to the job pin or province centre). Ties broken by rating.
+ */
+export async function nearbyInstallers(
+  db: SupabaseClient,
+  where: { point: LatLng | null; province: string | null },
+  opts: { limit?: number; onlyCovering?: boolean; acceptingOnly?: boolean } = {},
+): Promise<NearbyInstaller[]> {
+  return rankInstallers(await loadCandidates(db, opts.acceptingOnly), where, opts);
+}
+
+export function leadPoint(l: Pick<MarketLeadRow, "lat" | "lng" | "province">): LatLng | null {
+  return pointOf(l.lat, l.lng, l.province);
+}
+
+/**
+ * Offer a lead to the nearest verified installers that cover it and have not seen it yet,
+ * up to MARKET.maxInstallersPerLead active offers. Installers over the unpaid credit limit
+ * are skipped until they pay. Returns how many new offers were created.
  */
 export async function routeLead(db: SupabaseClient, leadId: string, onlyInstallerId?: string): Promise<number> {
   const { data: lead } = await db.from("market_leads").select("*").eq("id", leadId).maybeSingle();
   if (!lead) return 0;
   const l = lead as MarketLeadRow;
+  if (l.status !== "open") return 0;
 
   const { data: existing } = await db.from("lead_offers").select("installer_id, status").eq("lead_id", leadId);
   const seen = new Set((existing ?? []).map((o) => o.installer_id as string));
@@ -87,57 +166,102 @@ export async function routeLead(db: SupabaseClient, leadId: string, onlyInstalle
   const slots = onlyInstallerId ? 1 : MARKET.maxInstallersPerLead - active;
   if (slots <= 0) return 0;
 
-  let q = db
-    .from("installers")
-    .select("id, lead_fee_thb, rating_avg, review_count, province, service_provinces")
-    .eq("status", "verified")
-    .eq("accepting_leads", true);
-  if (onlyInstallerId) q = q.eq("id", onlyInstallerId);
-  const { data: candidates } = await q;
-
-  const province = l.province;
-  const pool = (candidates ?? []).filter((c) => {
-    if (seen.has(c.id)) return false;
-    if (onlyInstallerId) return true;
-    if (!province) return false;
-    return c.province === province || (c.service_provinces as string[]).includes(province);
-  });
-  if (pool.length === 0) return 0;
-
-  // Fairness: fewer offers in the last 7 days ranks higher among equally rated installers.
-  const since = new Date(Date.now() - 7 * 864e5).toISOString();
-  const { data: recent } = await db
-    .from("lead_offers")
-    .select("installer_id")
-    .in("installer_id", pool.map((c) => c.id))
-    .gte("offered_at", since);
-  const load = new Map<string, number>();
-  for (const r of recent ?? []) load.set(r.installer_id, (load.get(r.installer_id) ?? 0) + 1);
-
-  // Installers over the credit limit are skipped until they pay.
-  const eligible: typeof pool = [];
-  for (const c of pool) {
-    if ((await outstandingBalance(db, c.id)) <= MARKET.creditLimitThb) eligible.push(c);
-  }
-
-  eligible.sort(
-    (a, b) =>
-      Number(b.rating_avg) - Number(a.rating_avg) ||
-      b.review_count - a.review_count ||
-      (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0),
+  const ranked = await nearbyInstallers(
+    db,
+    { point: leadPoint(l), province: l.province },
+    { limit: 2000, onlyCovering: !onlyInstallerId, acceptingOnly: true },
   );
+  const pool = ranked.filter((c) => !seen.has(c.id) && (!onlyInstallerId || c.id === onlyInstallerId));
+
+  const chosen: NearbyInstaller[] = [];
+  for (const c of pool) {
+    if (chosen.length >= slots) break;
+    if ((await outstandingBalance(db, c.id)) <= MARKET.creditLimitThb) chosen.push(c);
+  }
+  if (chosen.length === 0) return 0;
 
   const expires = new Date(Date.now() + MARKET.offerHours * 3600e3).toISOString();
-  const rows = eligible.slice(0, slots).map((c) => ({
-    lead_id: leadId,
-    installer_id: c.id,
-    fee_thb: leadFeeFor(l.size_kw, c.lead_fee_thb),
-    expires_at: expires,
-  }));
-  if (rows.length === 0) return 0;
-  const { error } = await db.from("lead_offers").insert(rows);
+  const { error } = await db.from("lead_offers").insert(
+    chosen.map((c) => ({
+      lead_id: leadId,
+      installer_id: c.id,
+      fee_thb: leadFeeFor(l.size_kw, c.lead_fee_thb),
+      expires_at: expires,
+    })),
+  );
   if (error) throw error;
-  return rows.length;
+  return chosen.length;
+}
+
+export type JobCard = {
+  id: string;
+  province: string | null;
+  size_kw: number | null;
+  budget_thb: number | null;
+  source: string;
+  message: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+  distanceKm: number | null;
+  firstName: string;
+  takenBy: number;
+};
+
+/**
+ * Open customer jobs an installer can pick up themselves: recent, on the job board,
+ * inside their service area, not already offered to them and not yet full.
+ * Contact details are never included.
+ */
+export async function jobBoard(
+  db: SupabaseClient,
+  inst: InstallerRow,
+  opts: { q?: string; province?: string; maxKm?: number } = {},
+): Promise<JobCard[]> {
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  let q = db
+    .from("market_leads")
+    .select("id, full_name, province, lat, lng, size_kw, budget_thb, source, message, details, created_at, lead_offers(installer_id, status)")
+    .eq("status", "open")
+    .eq("on_job_board", true)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (opts.province) q = q.eq("province", opts.province);
+  const { data } = await q;
+  const base = pointOf(inst.base_lat, inst.base_lng, inst.province);
+  const needle = opts.q?.trim().toLowerCase();
+
+  type Row = MarketLeadRow & { lead_offers: { installer_id: string; status: string }[] };
+  const out: JobCard[] = [];
+  for (const r of (data ?? []) as Row[]) {
+    if (r.lead_offers.some((o) => o.installer_id === inst.id)) continue;
+    const taken = r.lead_offers.filter((o) => !["offered", "declined", "expired"].includes(o.status)).length;
+    // Offers sent to the nearest installers are invitations; a job is full once enough installers took it.
+    if (taken >= MARKET.maxInstallersPerLead) continue;
+    const lp = leadPoint(r);
+    const distanceKm = base && lp ? haversineKm(base, lp) : null;
+    const inArea =
+      (r.province && (inst.province === r.province || inst.service_provinces.includes(r.province))) ||
+      (distanceKm != null && distanceKm <= inst.service_radius_km);
+    if (!opts.province && !inArea) continue;
+    if (opts.maxKm && (distanceKm == null || distanceKm > opts.maxKm)) continue;
+    if (needle && !`${r.province ?? ""} ${r.message ?? ""} ${r.size_kw ?? ""}`.toLowerCase().includes(needle)) continue;
+    out.push({
+      id: r.id,
+      province: r.province,
+      size_kw: r.size_kw,
+      budget_thb: r.budget_thb,
+      source: r.source,
+      message: r.message,
+      details: r.details ?? {},
+      created_at: r.created_at,
+      distanceKm,
+      firstName: r.full_name.trim().split(/\s+/)[0] ?? "",
+      takenBy: taken,
+    });
+  }
+  out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+  return out.slice(0, 100);
 }
 
 /**
@@ -160,6 +284,8 @@ export async function createLeadFromSubsidyQuote(
     lat?: number | null;
     lng?: number | null;
     quote_no?: number | null;
+    /** Extra non-contact facts shown to installers (roof type, area, inverter type ...). */
+    extra?: Record<string, unknown>;
   },
 ): Promise<{ leadId: string; offers: number }> {
   const { data: found } = await db.from("market_leads").select("id").eq("subsidy_quote_id", quote.id).maybeSingle();
@@ -175,12 +301,18 @@ export async function createLeadFromSubsidyQuote(
         email: quote.contact_email || null,
         line_id: quote.line_id || null,
         address: quote.address || null,
-        province: detectProvince(quote.address),
+        province:
+          detectProvince(quote.address) ??
+          (quote.lat != null && quote.lng != null ? nearestProvince({ lat: quote.lat, lng: quote.lng }) : null),
         lat: quote.lat ?? null,
         lng: quote.lng ?? null,
         size_kw: quote.size_kw ?? null,
         budget_thb: quote.total_incl_vat ?? null,
-        details: { quoteNo: quote.quote_no ?? null, customerPays: quote.customer_pays ?? null },
+        details: {
+          quoteNo: quote.quote_no ?? null,
+          customerPays: quote.customer_pays ?? null,
+          ...(quote.extra ?? {}),
+        },
       })
       .select("id")
       .single();
@@ -189,4 +321,72 @@ export async function createLeadFromSubsidyQuote(
   }
   const offers = await routeLead(db, leadId);
   return { leadId, offers };
+}
+
+export type PublicJob = {
+  id: string;
+  firstName: string;
+  province: string | null;
+  size_kw: number | null;
+  budget_thb: number | null;
+  source: string;
+  message: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+  on_job_board: boolean;
+  takenBy: number;
+  active: number;
+  comments: number;
+};
+
+type PublicJobRow = MarketLeadRow & {
+  lead_offers: { status: string }[];
+  job_comments: { status: string }[];
+};
+
+const PUBLIC_JOB_COLS =
+  "id, full_name, province, size_kw, budget_thb, source, message, details, created_at, status, on_job_board, lead_offers(status), job_comments(status)";
+
+/** Strip everything that identifies the customer: only first name initials, area, spec and price. */
+function toPublicJob(r: PublicJobRow): PublicJob {
+  const first = r.full_name.trim().split(/\s+/)[0] ?? "";
+  return {
+    id: r.id,
+    firstName: `${first.slice(0, 2)}••`,
+    province: r.province,
+    size_kw: r.size_kw,
+    budget_thb: r.budget_thb,
+    source: r.source,
+    message: r.message,
+    details: r.details ?? {},
+    created_at: r.created_at,
+    on_job_board: r.on_job_board,
+    takenBy: r.lead_offers.filter((o) => !["offered", "declined", "expired"].includes(o.status)).length,
+    active: r.lead_offers.filter((o) => !["declined", "expired"].includes(o.status)).length,
+    comments: r.job_comments.filter((c) => c.status === "published").length,
+  };
+}
+
+/** Public job market: open jobs of the last 30 days, newest first. No contact details. */
+export async function publicJobs(db: SupabaseClient, opts: { province?: string } = {}): Promise<PublicJob[]> {
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  let q = db
+    .from("market_leads")
+    .select(PUBLIC_JOB_COLS)
+    .eq("status", "open")
+    .eq("on_job_board", true)
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(120);
+  if (opts.province) q = q.eq("province", opts.province);
+  const { data } = await q;
+  return ((data ?? []) as unknown as PublicJobRow[]).map(toPublicJob);
+}
+
+/** One public job (also after it left the board, so its link keeps working for the owner). */
+export async function publicJob(db: SupabaseClient, id: string): Promise<(PublicJob & { subsidyQuoteId: string | null }) | null> {
+  const { data } = await db.from("market_leads").select(`${PUBLIC_JOB_COLS}, subsidy_quote_id`).eq("id", id).maybeSingle();
+  if (!data || (data as { status: string }).status !== "open") return null;
+  const r = data as unknown as PublicJobRow;
+  return { ...toPublicJob(r), subsidyQuoteId: r.subsidy_quote_id };
 }

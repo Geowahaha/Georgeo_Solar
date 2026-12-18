@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { requestQuoteAction, type ActionState } from "@/actions/marketplace";
 import { ProvinceSelect } from "./province-select";
 import { field, labelCls, primaryBtn } from "./ui";
-import { useActionToast } from "./use-action-toast";
+import { keepForm, useActionToast } from "./use-action-toast";
 
 export function RequestQuoteForm({ installerId, defaultProvince }: { installerId: string; defaultProvince: string }) {
   const t = useTranslations("Market.store");
@@ -24,7 +24,7 @@ export function RequestQuoteForm({ installerId, defaultProvince }: { installerId
   }
 
   return (
-    <form action={action} className="space-y-3">
+    <form onSubmit={keepForm(action)} className="space-y-3">
       <input type="hidden" name="installerId" value={installerId} />
       {/* Honeypot: hidden from people, bots fill it. */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

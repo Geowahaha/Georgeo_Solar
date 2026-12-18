@@ -8,9 +8,12 @@ import { z } from "zod";
 import {
   INSTALLER_DOC_KINDS,
   MARKET,
+  commissionFor,
+  scrubContacts,
   OFFER_PIPELINE,
   REQUIRED_DOC_KINDS,
   isProvince,
+  leadFeeFor,
   slugify,
 } from "@/lib/marketplace/config";
 import {
@@ -85,6 +88,9 @@ const profileSchema = z.object({
   engineerLicenseNo: z.string().max(60).nullable(),
   peaVendorCode: z.string().max(60).nullable(),
   meaVendorCode: z.string().max(60).nullable(),
+  baseLat: z.coerce.number().min(5).max(21).nullable(),
+  baseLng: z.coerce.number().min(97).max(106).nullable(),
+  serviceRadiusKm: z.coerce.number().int().min(5).max(1000),
 });
 
 function parseProfile(fd: FormData) {
@@ -110,6 +116,9 @@ function parseProfile(fd: FormData) {
     engineerLicenseNo: optional(fd.get("engineerLicenseNo")),
     peaVendorCode: optional(fd.get("peaVendorCode")),
     meaVendorCode: optional(fd.get("meaVendorCode")),
+    baseLat: num("baseLat"),
+    baseLng: num("baseLng"),
+    serviceRadiusKm: num("serviceRadiusKm") ?? 60,
   });
 }
 
@@ -136,6 +145,9 @@ function profileColumns(p: z.infer<typeof profileSchema>) {
     engineer_license_no: p.engineerLicenseNo,
     pea_vendor_code: p.peaVendorCode,
     mea_vendor_code: p.meaVendorCode,
+    base_lat: p.baseLat,
+    base_lng: p.baseLng,
+    service_radius_km: p.serviceRadiusKm,
   };
 }
 
@@ -304,6 +316,13 @@ export async function acceptOfferAction(_prev: ActionState | null, fd: FormData)
     return { ok: false, code: "expired" };
   }
   if ((await outstandingBalance(db, installer.id)) > MARKET.creditLimitThb) return { ok: false, code: "creditLimit" };
+  // A job is full once enough installers took it (invited offers or job-board pickups).
+  const { count: takers } = await db
+    .from("lead_offers")
+    .select("id", { count: "exact", head: true })
+    .eq("lead_id", offer.lead_id)
+    .not("status", "in", "(offered,declined,expired)");
+  if ((takers ?? 0) >= MARKET.maxInstallersPerLead) return { ok: false, code: "full" };
 
   const { error } = await db
     .from("lead_offers")
@@ -317,6 +336,50 @@ export async function acceptOfferAction(_prev: ActionState | null, fd: FormData)
   if (error) return { ok: false, code: "server" };
   revalidatePath("/partner");
   // Server-side redirect: the accept button disappears from the list once the page revalidates.
+  redirect({ href: `/partner/leads/${offer.id}`, locale: await getLocale() });
+  return { ok: true };
+}
+
+/**
+ * Job board: the installer picks up an open customer job themselves.
+ * Same terms as accepting an offer (fee booked, contact revealed), if the job still has room.
+ */
+export async function claimJobAction(_prev: ActionState | null, fd: FormData): Promise<ActionState> {
+  const db = marketDb();
+  const me = await getMyInstaller();
+  if (!db || !me?.installer) return { ok: false, code: "login" };
+  const inst = me.installer;
+  if (inst.status !== "verified") return { ok: false, code: "notVerified" };
+  if ((await outstandingBalance(db, inst.id)) > MARKET.creditLimitThb) return { ok: false, code: "creditLimit" };
+
+  const leadId = clean(fd.get("leadId"));
+  const { data: lead } = await db
+    .from("market_leads")
+    .select("id, status, on_job_board, size_kw, lead_offers(installer_id, status)")
+    .eq("id", leadId)
+    .maybeSingle();
+  if (!lead || lead.status !== "open" || !lead.on_job_board) return { ok: false, code: "notOpen" };
+  const offers = (lead.lead_offers ?? []) as { installer_id: string; status: string }[];
+  if (offers.some((o) => o.installer_id === inst.id)) return { ok: false, code: "notOpen" };
+  if (offers.filter((o) => !["offered", "declined", "expired"].includes(o.status)).length >= MARKET.maxInstallersPerLead) {
+    return { ok: false, code: "full" };
+  }
+
+  const fee = leadFeeFor(lead.size_kw, inst.lead_fee_thb);
+  const { data: offer, error } = await db
+    .from("lead_offers")
+    .insert({
+      lead_id: leadId,
+      installer_id: inst.id,
+      status: "accepted",
+      accepted_at: new Date().toISOString(),
+      fee_thb: fee,
+      fee_status: fee > 0 ? "due" : "none",
+    })
+    .select("id")
+    .single();
+  if (error || !offer) return { ok: false, code: error?.code === "23505" ? "notOpen" : "server" };
+  revalidatePath("/partner");
   redirect({ href: `/partner/leads/${offer.id}`, locale: await getLocale() });
   return { ok: true };
 }
@@ -345,6 +408,19 @@ export async function updateOfferStatusAction(_prev: ActionState | null, fd: For
 
   const update: Record<string, unknown> = { status };
   if (deal != null) update.deal_value_thb = deal;
+  // Success commission: booked on the deal value once the job is won; cleared if it is lost.
+  const value = deal ?? offer.deal_value_thb;
+  if (status === "won" || status === "installed") {
+    if (!value || value <= 0) return { ok: false, code: "dealValue" };
+    if (offer.commission_status === "none" || offer.commission_status === "due") {
+      const c = commissionFor(value);
+      update.commission_thb = c;
+      update.commission_status = c > 0 ? "due" : "none";
+    }
+  } else if (offer.commission_status === "due") {
+    update.commission_thb = 0;
+    update.commission_status = "none";
+  }
   if ((status === "installed" || status === "won") && !offer.review_token) {
     update.review_token = randomBytes(18).toString("base64url");
   }
@@ -381,7 +457,7 @@ export async function reportPaymentAction(_prev: ActionState | null, fd: FormDat
     .from("lead_offers")
     .update({ payment_ref: ref })
     .eq("installer_id", me.installer.id)
-    .eq("fee_status", "due")
+    .or("fee_status.eq.due,commission_status.eq.due")
     .in("id", ids);
   revalidatePath("/partner/billing");
   return { ok: true };
@@ -522,4 +598,77 @@ export async function submitReviewAction(_prev: ActionState | null, fd: FormData
   if (slug) revalidatePath(`/installers/${slug}`);
   revalidatePath("/installers");
   return { ok: true, slug };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Who is acting on a public job post: the customer who owns it (their private quote id is the
+ * key) or a signed-in verified installer.
+ */
+async function jobActor(leadId: string, key: string) {
+  const db = marketDb();
+  if (!db || !UUID.test(leadId)) return null;
+  const { data: lead } = await db
+    .from("market_leads")
+    .select("id, full_name, subsidy_quote_id, status, on_job_board")
+    .eq("id", leadId)
+    .maybeSingle();
+  if (!lead) return null;
+  if (key && UUID.test(key) && lead.subsidy_quote_id === key) return { db, lead, owner: true as const, installer: null };
+  const me = await getMyInstaller();
+  if (me?.installer?.status === "verified") return { db, lead, owner: false as const, installer: me.installer };
+  return null;
+}
+
+/** Public question/answer on a job post. Contact details are masked. */
+export async function postJobCommentAction(_prev: ActionState | null, fd: FormData): Promise<ActionState> {
+  const leadId = clean(fd.get("leadId"));
+  const actor = await jobActor(leadId, clean(fd.get("key")));
+  if (!actor) return { ok: false, code: "commentAuth" };
+  if (actor.lead.status !== "open" || !actor.lead.on_job_board) return { ok: false, code: "notOpen" };
+  const body = scrubContacts(clean(fd.get("body"))).slice(0, 1000);
+  if (body.length < 2) return { ok: false, code: "reason" };
+
+  // Light flood guard: 10 comments per author per job per day.
+  const since = new Date(Date.now() - 864e5).toISOString();
+  let countQ = actor.db
+    .from("job_comments")
+    .select("id", { count: "exact", head: true })
+    .eq("lead_id", leadId)
+    .gte("created_at", since);
+  countQ = actor.owner ? countQ.is("installer_id", null) : countQ.eq("installer_id", actor.installer.id);
+  const { count } = await countQ;
+  if ((count ?? 0) >= 10) return { ok: false, code: "tooMany" };
+
+  const { error } = await actor.db.from("job_comments").insert({
+    lead_id: leadId,
+    installer_id: actor.owner ? null : actor.installer.id,
+    author_name: actor.owner ? (actor.lead.full_name.trim().split(/\s+/)[0] ?? "").slice(0, 40) : actor.installer.business_name,
+    body,
+  });
+  if (error) return { ok: false, code: "server" };
+  revalidatePath(`/market/${leadId}`);
+  return { ok: true };
+}
+
+/** The customer picks one of the installers that took their job. */
+export async function chooseInstallerAction(_prev: ActionState | null, fd: FormData): Promise<ActionState> {
+  const leadId = clean(fd.get("leadId"));
+  const actor = await jobActor(leadId, clean(fd.get("key")));
+  if (!actor?.owner) return { ok: false, code: "commentAuth" };
+  const { data: offer } = await actor.db
+    .from("lead_offers")
+    .select("id, status")
+    .eq("id", clean(fd.get("offerId")))
+    .eq("lead_id", leadId)
+    .maybeSingle();
+  if (!offer || ["offered", "declined", "expired", "lost"].includes(offer.status)) return { ok: false, code: "notFound" };
+  await actor.db.from("lead_offers").update({ customer_chosen_at: null }).eq("lead_id", leadId);
+  await actor.db.from("lead_offers").update({ customer_chosen_at: new Date().toISOString() }).eq("id", offer.id);
+  // The job is taken: no more installers can pick it up.
+  await actor.db.from("market_leads").update({ on_job_board: false }).eq("id", leadId);
+  revalidatePath(`/market/${leadId}`);
+  revalidatePath("/market");
+  return { ok: true };
 }

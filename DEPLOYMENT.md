@@ -95,16 +95,27 @@ npm run deploy                # needs NEXT_PUBLIC_* in .env or the shell
 
 `npm run build` builds the OpenNext Worker automatically inside Cloudflare Workers Builds (`WORKERS_CI=1`), so preview builds that use the default `npm run build` + `npx wrangler preview` also work. `npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
 
-## Installer marketplace (migration 003)
+## Installer marketplace (migrations 003 + 004)
 
-1. Run `supabase/migrations/003_marketplace.sql` in the Supabase SQL editor (after 001 and 002). It creates
-   `installers`, `installer_documents`, `installer_photos`, `market_leads`, `lead_offers`, `installer_reviews`,
-   the private `installer-docs` bucket and the public `installer-public` bucket.
+The marketplace needs Supabase (auth for installers and admins, database, storage). Without the
+Supabase variables the pages show "opening soon" and quotes keep using the R2 fallback.
+
+1. Run `supabase/migrations/003_marketplace.sql` then `004_marketplace_geo.sql` in the Supabase SQL editor
+   (after 001 and 002). They create `installers`, `installer_documents`, `installer_photos`, `market_leads`,
+   `lead_offers`, `installer_reviews`, `job_comments`, the private `installer-docs` bucket and the public
+   `installer-public` bucket.
 2. Make sure `NEXT_PUBLIC_SITE_URL` is the live URL: review links and sign-in links use it.
-3. Fees, credit limit, offer expiry, PromptPay ID: `src/lib/marketplace/config.ts` (`MARKET`).
-4. Flow: installer signs in → `/partner/join` → admin checks documents at `/dashboard/installers` and verifies →
-   storefront goes live at `/installers/<slug>` → leads (subsidy quotes via `/dashboard/marketplace`, or storefront
-   requests) are offered to up to 3 verified installers in the province → installer accepts (fee booked, contact
-   revealed) → marks the job installed → sends the customer the one-time review link.
-5. To route subsidy quotes automatically after they are saved, call
-   `createLeadFromSubsidyQuote(db, quote)` from `src/lib/marketplace/server.ts` in the quote action.
+3. Business rules in `src/lib/marketplace/config.ts` (`MARKET`): lead fee by size, success commission %,
+   installers per job, offer expiry, credit limit, PromptPay ID. The numbers there are placeholders.
+4. Flow:
+   - Installer signs in → `/partner/join` → admin checks documents at `/dashboard/installers` and verifies →
+     storefront goes live at `/installers/<slug>`.
+   - A customer who gets a quote at `/subsidy` is posted automatically: the job appears on the public job market
+     `/market` (first-name initials, province, spec, price only) and the nearest verified installers are invited.
+   - Verified installers take a job from an invitation, the job board `/partner/jobs` or the public post. Taking it
+     books the lead fee, reveals the contact and unlocks the printable job sheet.
+   - The customer opens their job post from the quote page, answers questions and picks an installer.
+   - Marking the job won/installed books the success commission and creates the one-time review link.
+   - Fees and commissions are collected at `/dashboard/marketplace` (installer reports a transfer, admin marks paid).
+5. Matching: an installer covers a job when they serve its province or the job is inside their service radius
+   (distance from the shop pin, or the province centre when there is no pin). Nearest first, rating breaks ties.

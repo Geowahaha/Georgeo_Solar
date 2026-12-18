@@ -3,8 +3,9 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { AcceptOfferButton, CopyLink, DisputeForm, OfferStatusForm } from "@/components/marketplace/partner-forms";
 import { PartnerNav } from "@/components/marketplace/partner-nav";
-import { card } from "@/components/marketplace/ui";
-import { maskName, maskPhone, provinceLabel } from "@/lib/marketplace/config";
+import { Download } from "lucide-react";
+import { card, ghostBtn } from "@/components/marketplace/ui";
+import { MARKET, maskName, maskPhone, provinceLabel } from "@/lib/marketplace/config";
 import { dateTime, thb } from "@/lib/marketplace/format";
 import { getMyInstaller, marketDb } from "@/lib/marketplace/server";
 import type { LeadOfferRow, MarketLeadRow } from "@/lib/marketplace/types";
@@ -15,6 +16,7 @@ export default async function PartnerLeadPage({ params }: { params: Promise<{ lo
   const { locale, id } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Market.partner");
+  const ts = await getTranslations("Market.sheet");
   const db = marketDb();
   const me = await getMyInstaller();
   if (!db || !me) notFound();
@@ -103,7 +105,18 @@ export default async function PartnerLeadPage({ params }: { params: Promise<{ lo
           </section>
 
           {revealed ? (
+            <Link href={`/partner/leads/${offer.id}/sheet`} className={`${ghostBtn} w-fit`}>
+              <Download className="h-4 w-4" /> {ts("download")}
+            </Link>
+          ) : null}
+
+          {revealed ? (
             <section className={card}>
+              {offer.customer_chosen_at ? (
+                <p className="mb-4 rounded-lg bg-emerald-500/15 px-3 py-2 text-sm font-semibold text-emerald-200">
+                  ✓ {t("chosenByCustomer")}
+                </p>
+              ) : null}
               <OfferStatusForm offerId={offer.id} status={offer.status} dealValue={offer.deal_value_thb} />
               {reviewUrl ? (
                 <div className="mt-5">
@@ -124,6 +137,12 @@ export default async function PartnerLeadPage({ params }: { params: Promise<{ lo
             <span className="text-neutral-500">{t("fee")}: </span>
             {thb(offer.fee_thb, locale)} ({t(`feeStates.${offer.fee_status}`)})
           </p>
+          {offer.commission_status !== "none" ? (
+            <p>
+              <span className="text-neutral-500">{t("commission", { pct: MARKET.commissionPct })}: </span>
+              {thb(offer.commission_thb, locale)} ({t(`feeStates.${offer.commission_status}`)})
+            </p>
+          ) : null}
           <p className="text-xs text-neutral-500">{dateTime(offer.offered_at, locale)}</p>
           {offer.status === "offered" && inst.status === "verified" ? (
             <AcceptOfferButton offerId={offer.id} label={t("accept", { fee: thb(offer.fee_thb, locale) })} />

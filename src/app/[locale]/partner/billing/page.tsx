@@ -15,6 +15,9 @@ type FeeRow = {
   fee_thb: number;
   fee_status: string;
   payment_ref: string | null;
+  commission_thb: number;
+  commission_status: string;
+  deal_value_thb: number | null;
   market_leads: { full_name: string } | null;
 };
 
@@ -29,13 +32,31 @@ export default async function BillingPage({ params }: { params: Promise<{ locale
 
   const { data } = await db!
     .from("lead_offers")
-    .select("id, accepted_at, fee_thb, fee_status, payment_ref, market_leads(full_name)")
+    .select("id, accepted_at, fee_thb, fee_status, payment_ref, commission_thb, commission_status, deal_value_thb, market_leads(full_name)")
     .eq("installer_id", inst.id)
-    .neq("fee_status", "none")
+    .or("fee_status.neq.none,commission_status.neq.none")
     .order("accepted_at", { ascending: false })
     .limit(300);
-  const rows = (data ?? []) as unknown as FeeRow[];
-  const due = rows.filter((r) => r.fee_status === "due").reduce((s, r) => s + Number(r.fee_thb), 0);
+  const offers = (data ?? []) as unknown as FeeRow[];
+  // One line per charge: the lead fee, and the success commission once the job is won.
+  const rows = offers.flatMap((r) => [
+    ...(r.fee_status !== "none"
+      ? [{ ...r, key: `${r.id}-fee`, label: t("lead"), amount: Number(r.fee_thb), state: r.fee_status }]
+      : []),
+    ...(r.commission_status !== "none"
+      ? [
+          {
+            ...r,
+            key: `${r.id}-com`,
+            label: t("commission", { pct: MARKET.commissionPct }),
+            amount: Number(r.commission_thb),
+            state: r.commission_status,
+          },
+        ]
+      : []),
+  ]);
+  const due = rows.filter((r) => r.state === "due").reduce((s, r) => s + r.amount, 0);
+  const seen = new Set<string>();
 
   return (
     <>
@@ -67,27 +88,32 @@ export default async function BillingPage({ params }: { params: Promise<{ locale
                   <th className="px-4 py-2" />
                   <th className="px-4 py-2">{t("date")}</th>
                   <th className="px-4 py-2">{t("customer")}</th>
+                  <th className="px-4 py-2">{t("type")}</th>
                   <th className="px-4 py-2">{t("fee")}</th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-white/5">
-                    <td className="px-4 py-2">
-                      {r.fee_status === "due" ? (
-                        <input type="checkbox" name="offerIds" value={r.id} defaultChecked className="accent-amber-400" />
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-2">{r.accepted_at ? dateTime(r.accepted_at, locale) : "-"}</td>
-                    <td className="px-4 py-2">{r.market_leads?.full_name ?? "-"}</td>
-                    <td className="px-4 py-2">{thb(r.fee_thb, locale)}</td>
-                    <td className="px-4 py-2 text-xs">
-                      {t(`feeStates.${r.fee_status}`)}
-                      {r.payment_ref && r.fee_status === "due" ? <span className="block text-neutral-500">{r.payment_ref}</span> : null}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((r) => {
+                  // One checkbox per job, on its first unpaid line.
+                  const box = r.state === "due" && !seen.has(r.id);
+                  if (box) seen.add(r.id);
+                  return (
+                    <tr key={r.key} className="border-t border-white/5">
+                      <td className="px-4 py-2">
+                        {box ? <input type="checkbox" name="offerIds" value={r.id} defaultChecked className="accent-amber-400" /> : null}
+                      </td>
+                      <td className="px-4 py-2">{r.accepted_at ? dateTime(r.accepted_at, locale) : "-"}</td>
+                      <td className="px-4 py-2">{r.market_leads?.full_name ?? "-"}</td>
+                      <td className="px-4 py-2">{r.label}</td>
+                      <td className="px-4 py-2">{thb(r.amount, locale)}</td>
+                      <td className="px-4 py-2 text-xs">
+                        {t(`feeStates.${r.state}`)}
+                        {r.payment_ref && r.state === "due" ? <span className="block text-neutral-500">{r.payment_ref}</span> : null}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

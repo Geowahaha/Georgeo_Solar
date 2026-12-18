@@ -76,11 +76,29 @@ export async function setFeeStatusAction(fd: FormData): Promise<void> {
   const { db } = await admin();
   const status = s(fd, "feeStatus");
   if (!["due", "paid", "waived"].includes(status)) return;
-  await db
-    .from("lead_offers")
-    .update({ fee_status: status, fee_paid_at: status === "paid" ? new Date().toISOString() : null })
-    .eq("id", s(fd, "offerId"));
+  const paidAt = status === "paid" ? new Date().toISOString() : null;
+  // kind = "commission" settles the success commission, otherwise the lead fee.
+  const update =
+    s(fd, "kind") === "commission"
+      ? { commission_status: status, commission_paid_at: paidAt }
+      : { fee_status: status, fee_paid_at: paidAt };
+  await db.from("lead_offers").update(update).eq("id", s(fd, "offerId"));
   revalidatePath("/dashboard/marketplace");
+}
+
+export async function setCommentStatusAction(fd: FormData): Promise<void> {
+  const { db } = await admin();
+  const status = s(fd, "status");
+  if (!["published", "hidden"].includes(status)) return;
+  const { data } = await db.from("job_comments").update({ status }).eq("id", s(fd, "commentId")).select("lead_id").single();
+  if (data?.lead_id) revalidatePath(`/market/${data.lead_id}`);
+}
+
+export async function setJobBoardAction(fd: FormData): Promise<void> {
+  const { db } = await admin();
+  await db.from("market_leads").update({ on_job_board: s(fd, "on") === "true" }).eq("id", s(fd, "leadId"));
+  revalidatePath("/dashboard/marketplace");
+  revalidatePath("/market");
 }
 
 export async function setReviewStatusAction(fd: FormData): Promise<void> {

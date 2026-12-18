@@ -11,6 +11,7 @@ import {
   subsidyQuoteSchema,
 } from "@/lib/subsidy/schema";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
+import { createLeadFromSubsidyQuote } from "@/lib/marketplace/server";
 import { newQuoteNo, quotesBucket, saveQuoteR2 } from "@/lib/subsidy/r2-store";
 
 export type SubsidyQuoteState =
@@ -178,7 +179,38 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
     });
   }
 
+  const quoteLabel = `JD-${String(row.quote_no).padStart(5, "0")}`;
+
+  // Marketplace: post the job to the nearest verified installers right away.
+  // Never blocks the customer's quote (e.g. before migration 003 is applied).
+  try {
+    await createLeadFromSubsidyQuote(supabase, {
+      id: row.id,
+      quote_no: Number(row.quote_no),
+      full_name: data.fullName,
+      phone: data.phone,
+      contact_email: data.contactEmail,
+      line_id: data.lineId || null,
+      address: data.address,
+      size_kw: quote.sizeKw,
+      total_incl_vat: quote.totalInclVat,
+      customer_pays: quote.customerPays,
+      lat: data.site?.lat ?? null,
+      lng: data.site?.lng ?? null,
+      extra: {
+        quoteLabel,
+        inverterId: quote.inverterId,
+        batteryId: quote.batteryId,
+        roofType: data.site?.roofType ?? null,
+        roofAreaM2: data.site?.roofAreaM2 ?? null,
+        rightStatus: data.rightStatus,
+      },
+    });
+  } catch (e) {
+    console.error("marketplace auto-post:", e);
+  }
+
   revalidatePath("/subsidy");
   revalidatePath("/dashboard/subsidy");
-  return { ok: true, quoteId: row.id, quoteNo: `JD-${String(row.quote_no).padStart(5, "0")}` };
+  return { ok: true, quoteId: row.id, quoteNo: quoteLabel };
 }

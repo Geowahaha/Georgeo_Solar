@@ -11,6 +11,11 @@ export const MARKET = {
     { minKw: 5, fee: 800 },
     { minKw: 10, fee: 1200 },
   ],
+  /**
+   * Success commission: % of the deal value (VAT incl.), booked when the installer marks the job
+   * won or installed. 0 turns it off. PLACEHOLDER to confirm.
+   */
+  commissionPct: 3,
   /** How many verified installers one customer request is offered to (customer gets up to N quotes). */
   maxInstallersPerLead: 3,
   /** Hours an installer has to accept an offer before it expires. */
@@ -53,6 +58,23 @@ export function leadFeeFor(sizeKw: number | null | undefined, override?: number 
   let fee: number = MARKET.defaultLeadFeeThb;
   for (const tier of MARKET.feeBySizeKw) if (kw >= tier.minKw) fee = tier.fee;
   return fee;
+}
+
+export function commissionFor(dealValueThb: number | null | undefined): number {
+  const v = Number(dealValueThb ?? 0);
+  return v > 0 && MARKET.commissionPct > 0 ? Math.round((v * MARKET.commissionPct) / 100) : 0;
+}
+
+/**
+ * Public comments must not carry contact details (that would bypass the verified-installer
+ * unlock). Masks phone numbers, emails, links and LINE handles.
+ */
+export function scrubContacts(text: string): string {
+  return text
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "•••")
+    .replace(/https?:\/\/\S+|www\.\S+/gi, "•••")
+    .replace(/(?:\+?\d[\s\-.]?){8,}/g, "•••")
+    .replace(/(line|ไลน์)\s*(id)?\s*[:：=]?\s*@?[\w.\-]{3,}/gi, "•••");
 }
 
 /** Thai provinces (th, en). Order: Bangkok first, then alphabetical by Thai name. */

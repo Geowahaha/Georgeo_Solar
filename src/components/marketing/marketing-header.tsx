@@ -7,6 +7,7 @@ export async function MarketingHeader() {
   const tm = await getTranslations("Market");
   const nav = [
     { href: "/subsidy", label: t("subsidy") },
+    { href: "/market", label: tm("navMarket") },
     { href: "/installers", label: tm("nav") },
     { href: "/projects", label: t("projects") },
     { href: "/quote", label: t("order") },

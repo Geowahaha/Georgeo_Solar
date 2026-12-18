@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { startTransition, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { ActionState } from "@/actions/marketplace";
@@ -18,4 +18,17 @@ export function useActionToast(state: ActionState | null, success?: string, onOk
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
+}
+
+/**
+ * Submit handler that keeps what the person typed. React resets uncontrolled fields after a
+ * `<form action>` runs, which would wipe a long form on a validation error.
+ * Usage: `<form onSubmit={keepForm(formAction)}>`.
+ */
+export function keepForm(dispatch: (fd: FormData) => void) {
+  return (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => dispatch(fd));
+  };
 }

@@ -17,7 +17,9 @@ import {
   REQUIRED_DOC_KINDS,
 } from "@/lib/marketplace/config";
 import type { InstallerRow } from "@/lib/marketplace/types";
+import { LocationField } from "./location-field";
 import { ProvinceSelect } from "./province-select";
+import { keepForm } from "./use-action-toast";
 import { card, field, labelCls, primaryBtn } from "./ui";
 
 type Props =
@@ -56,7 +58,7 @@ export function InstallerForm({ mode, installer, defaultEmail }: Props) {
   );
 
   return (
-    <form action={formAction} className="space-y-6">
+    <form onSubmit={keepForm(formAction)} className="space-y-6">
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">{t("business")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -105,6 +107,10 @@ export function InstallerForm({ mode, installer, defaultEmail }: Props) {
               </label>
             ))}
           </div>
+        </div>
+        <div className="mt-5 rounded-lg border border-white/10 p-4">
+          <p className="mb-3 text-sm font-semibold">{t("location")}</p>
+          <LocationField lat={v?.base_lat ?? null} lng={v?.base_lng ?? null} radius={v?.service_radius_km ?? 60} />
         </div>
         <div className="mt-4">
           <label className={labelCls} htmlFor="about">

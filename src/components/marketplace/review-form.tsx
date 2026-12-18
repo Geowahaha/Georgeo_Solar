@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2, Star } from "lucide-react";
 import { submitReviewAction, type ActionState } from "@/actions/marketplace";
 import { Link } from "@/i18n/navigation";
 import { field, labelCls, primaryBtn } from "./ui";
-import { useActionToast } from "./use-action-toast";
+import { keepForm, useActionToast } from "./use-action-toast";
 
 function StarInput({ name, label, required }: { name: string; label: string; required?: boolean }) {
   const [v, setV] = useState(0);
@@ -53,7 +53,7 @@ export function ReviewForm({ token, slug, defaultName }: { token: string; slug: 
   }
 
   return (
-    <form action={action} className="space-y-5">
+    <form onSubmit={keepForm(action)} className="space-y-5">
       <input type="hidden" name="token" value={token} />
       <StarInput name="rating" label={t("overall")} required />
       <div className="grid gap-4 sm:grid-cols-3">

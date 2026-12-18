@@ -2,6 +2,7 @@ import { BadgeCheck, MapPin } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { provinceLabel } from "@/lib/marketplace/config";
+import { roundKm } from "@/lib/marketplace/geo";
 import { Stars } from "./stars";
 
 export type InstallerCardData = {
@@ -15,6 +16,7 @@ export type InstallerCardData = {
   logoUrl: string | null;
   coverUrl: string | null;
   about: string | null;
+  distanceKm?: number | null;
 };
 
 export async function InstallerCard({ i, locale }: { i: InstallerCardData; locale: string }) {
@@ -44,6 +46,9 @@ export async function InstallerCard({ i, locale }: { i: InstallerCardData; local
         <p className="mt-1 flex items-center gap-1 text-sm text-neutral-400">
           <MapPin className="h-3.5 w-3.5" /> {provinceLabel(i.province, locale)}
           {i.service_provinces.length > 1 ? ` +${i.service_provinces.length - 1}` : ""}
+          {i.distanceKm != null ? (
+            <span className="ml-2 text-amber-300">{t("directory.away", { km: roundKm(i.distanceKm) })}</span>
+          ) : null}
         </p>
         <div className="mt-2 flex items-center gap-2 text-sm">
           <Stars value={Number(i.rating_avg)} />

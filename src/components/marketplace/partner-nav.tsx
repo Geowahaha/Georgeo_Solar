@@ -6,6 +6,7 @@ export async function PartnerNav({ installer, active }: { installer: InstallerRo
   const t = await getTranslations("Market.partner");
   const items = [
     { href: "/partner", key: "home" },
+    { href: "/partner/jobs", key: "jobs" },
     { href: "/partner/profile", key: "profile" },
     { href: "/partner/reviews", key: "reviews" },
     { href: "/partner/billing", key: "billing" },
