@@ -58,6 +58,9 @@ export const PANEL = {
   model: "JAM72D42 Bifacial",
   watt: 640,
   extraPriceThb: 5_500,
+  /** Module size (metres) — used to estimate how many panels fit on a drawn roof. */
+  lengthM: 2.382,
+  widthM: 1.134,
 };
 
 export const SYSTEM_SIZES: SystemSize[] = [

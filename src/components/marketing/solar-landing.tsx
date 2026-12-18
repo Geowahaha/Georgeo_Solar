@@ -5,7 +5,7 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { EarthHero } from "@/components/marketing/earth-hero";
+import { RoofLocatorHero } from "@/components/marketing/roof-locator-hero";
 import { TeslaButton } from "@/components/marketing/tesla-button";
 
 const IMG_SPLIT_A =
@@ -25,23 +25,7 @@ export function SolarLanding({ customerCount = 0 }: SolarLandingProps) {
 
   return (
     <>
-      <EarthHero
-        labels={{
-          eyebrow: t("heroEyebrow"),
-          title: t("heroTitle2"),
-          titleAccent: t("heroTitleAccent"),
-          subtitle: t("heroSubtitle2"),
-          cta: t("ctaQuote"),
-          ctaSecondary: t("ctaProjects"),
-          trust: customerCount > 0 ? t("trustWithCount", { count: customerCount }) : t("trustEmpty"),
-          steps: [
-            { title: t("step1Title"), body: t("step1Body") },
-            { title: t("step2Title"), body: t("step2Body") },
-            { title: t("step3Title"), body: t("step3Body") },
-          ],
-          credit: t("earthCredit"),
-        }}
-      />
+      <RoofLocatorHero customerCount={customerCount} />
 
       <section className="bg-black px-6 py-24 sm:py-32">
         <div className="mx-auto max-w-[720px] text-center">

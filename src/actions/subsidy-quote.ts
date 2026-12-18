@@ -47,6 +47,7 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
     address: formData.get("address"),
     utility: formData.get("utility"),
     mapLink: formData.get("mapLink"),
+    site: formData.get("site") || undefined,
     sizeKw: formData.get("sizeKw"),
     inverterId: formData.get("inverterId"),
     batteryId: formData.get("batteryId") || undefined,
@@ -109,7 +110,8 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
       vat: quote.vat,
       subsidy: quote.subsidy,
       customer_pays: quote.customerPays,
-      breakdown: quote,
+      // Site + satellite roof analysis travel with the quote for the survey team.
+      breakdown: { ...quote, site: data.site },
     })
     .select("id, quote_no")
     .single();
