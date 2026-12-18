@@ -93,7 +93,7 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npm run deploy                # needs NEXT_PUBLIC_* in .env or the shell
 ```
 
-`npm run build` builds the OpenNext Worker automatically inside Cloudflare Workers Builds (`WORKERS_CI=1`), so preview builds that use the default `npm run build` + `npx wrangler preview` also work. `npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
+`npm run build` builds the OpenNext Worker automatically inside Cloudflare Workers Builds (`WORKERS_CI=1`), so preview builds that use the default `npm run build` + `npx wrangler preview` also work. Set the preview commands (Settings, Builds, Previews tab) to exactly that pair: `npx opennextjs-cloudflare upload` fails on preview branches with "The name in your wrangler.jsonc file must match the name of your Worker". `npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
 
 ## Installer marketplace (migrations 003 + 004)
 
