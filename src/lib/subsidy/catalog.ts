@@ -84,6 +84,8 @@ export const PROGRAM = {
   connectionRequestBy: "2027-08-31",
   connectedBy: "2027-09-30",
   officialUrl: "https://peoplesolar.pea.co.th/",
+  /** Official registration (one form for PEA and MEA customers). */
+  registerUrl: "https://peoplesolar.pea.co.th/register",
 } as const;
 
 export const SYSTEM_SIZES: SystemSize[] = [

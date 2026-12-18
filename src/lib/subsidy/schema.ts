@@ -28,14 +28,19 @@ export const subsidyQuoteSchema = z.object({
     .trim()
     .regex(/^0\d{8,9}$/, "phone"),
   fullName: z.string().trim().min(3, "fullName").max(120),
-  contactEmail: z.string().trim().toLowerCase().email("email"),
-  address: z.string().trim().min(10, "address").max(500),
+  // Only name + phone are required: everything else can follow on LINE or at the survey.
+  contactEmail: z.union([z.literal(""), z.string().trim().toLowerCase().email("email")]).default(""),
+  lineId: z.string().trim().max(60).default(""),
+  address: z.string().trim().max(500).default(""),
   utility: z.enum(UTILITIES, { message: "utility" }),
-  mapLink: z
-    .string()
-    .trim()
-    .url("mapLink")
-    .refine((u) => /^https:\/\//.test(u), "mapLink"),
+  mapLink: z.union([
+    z.literal(""),
+    z
+      .string()
+      .trim()
+      .url("mapLink")
+      .refine((u) => /^https:\/\//.test(u), "mapLink"),
+  ]).default(""),
   sizeKw: z.coerce
     .number()
     .refine((n) => sizeValues.includes(n as (typeof sizeValues)[number]), "size"),
@@ -46,6 +51,9 @@ export const subsidyQuoteSchema = z.object({
     .transform((v) => (v ? v : null)),
   extraPanels: z.coerce.number().int().min(0),
   applySubsidy: z.coerce.boolean(),
+  /** People Solar right: registered / not_yet (we help) / none (no subsidy). */
+  rightStatus: z.enum(["registered", "not_yet", "none"]).default("registered"),
+  registrationHelp: z.boolean().default(false),
   /** Roof pin + satellite roof analysis from the map picker (JSON). */
   site: z
     .string()
