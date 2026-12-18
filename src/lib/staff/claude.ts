@@ -65,4 +65,71 @@ export async function askStructured<S extends z.ZodType>(opts: {
   }
 }
 
+/**
+ * Web research: Claude searches the public web (Anthropic's hosted search tool) and hands the
+ * findings back by calling `toolName` once with an object matching `schema`.
+ * A client tool is used for the answer rather than a JSON output format, because search answers carry citations.
+ * Returns null when AI is off, the request fails, Claude declines or it never reports.
+ */
+export async function researchWithSearch<S extends z.ZodType>(opts: {
+  system: string;
+  content: string;
+  toolName: string;
+  toolDescription: string;
+  /** JSON Schema of the report (the tool's input). */
+  inputSchema: Anthropic.Beta.BetaTool.InputSchema;
+  schema: S;
+  maxSearches?: number;
+  effort?: "low" | "medium" | "high";
+}): Promise<Structured<z.infer<S>> | null> {
+  if (!aiEnabled()) return null;
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.content }];
+  const usage: Usage = { input: 0, output: 0 };
+  try {
+    // A long search turn can pause; sending it back lets the server continue.
+    for (let turn = 0; turn < 4; turn++) {
+      const message = await claude().beta.messages.create(
+        {
+          model: STAFF_MODEL,
+          max_tokens: 8000,
+          betas: [FALLBACK_BETA],
+          fallbacks: "default",
+          system: opts.system,
+          output_config: { effort: opts.effort ?? "medium" },
+          tools: [
+            {
+              type: "web_search_20260318",
+              name: "web_search",
+              max_uses: opts.maxSearches ?? 6,
+              user_location: { type: "approximate", country: "TH", timezone: "Asia/Bangkok" },
+            },
+            { name: opts.toolName, description: opts.toolDescription, input_schema: opts.inputSchema },
+          ],
+          messages,
+        },
+        { timeout: 240_000 },
+      );
+      usage.input += message.usage.input_tokens;
+      usage.output += message.usage.output_tokens;
+      const report = message.content.find(
+        (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use" && b.name === opts.toolName,
+      );
+      if (report) {
+        const parsed = opts.schema.safeParse(report.input);
+        if (!parsed.success) {
+          console.error("[staff] research report did not match the schema");
+          return null;
+        }
+        return { data: parsed.data as z.infer<S>, usage };
+      }
+      if (message.stop_reason !== "pause_turn") return null;
+      messages.push({ role: "assistant", content: message.content });
+    }
+    return null;
+  } catch (error) {
+    console.error("[staff] Claude research failed:", describe(error));
+    return null;
+  }
+}
+
 export { describe as describeClaudeError, FALLBACK_BETA };

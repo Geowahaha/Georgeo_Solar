@@ -19,7 +19,7 @@ const isStaff = (v: string): v is StaffId => (STAFF_IDS as readonly string[]).in
 export async function runShiftAction(fd: FormData): Promise<void> {
   const { db } = await admin();
   const only = s(fd, "staff");
-  await runShift(db, { only: isStaff(only) ? only : undefined, forceBrief: only === "manager" });
+  await runShift(db, { only: isStaff(only) ? only : undefined, forceBrief: only === "manager", forceScout: only === "scout" });
   revalidatePath("/dashboard/staff");
 }
 
@@ -58,4 +58,22 @@ export async function markNotificationsReadAction(): Promise<void> {
     .eq("audience", "installer")
     .is("read_at", null);
   revalidatePath("/partner");
+}
+
+/** Admin decision on something the scout found: contacted (by the admin, outside the system) or dismissed. */
+export async function setProspectStatusAction(fd: FormData): Promise<void> {
+  const { user, db } = await admin();
+  const status = s(fd, "status");
+  if (!["new", "contacted", "dismissed"].includes(status)) return;
+  await db
+    .from("prospects")
+    .update({
+      status,
+      note: s(fd, "note").slice(0, 500) || null,
+      decided_at: status === "new" ? null : new Date().toISOString(),
+      decided_by: status === "new" ? null : user.id,
+    })
+    .eq("id", s(fd, "prospectId"));
+  revalidatePath("/dashboard/staff/prospects");
+  revalidatePath("/dashboard/staff");
 }

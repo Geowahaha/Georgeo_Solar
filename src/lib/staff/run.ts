@@ -6,6 +6,7 @@ import { collect } from "./jobs/finance";
 import { screenBacklog, screenComment, screenReview } from "./jobs/guard";
 import { announceOffers, followUps, onNewLead } from "./jobs/leads";
 import { dailyBrief } from "./jobs/manager";
+import { scout } from "./jobs/scout";
 import { reviewApplication, reviewPending } from "./jobs/verify";
 import type { StaffId } from "./roster";
 
@@ -64,7 +65,7 @@ export function staffEvent(e: StaffEvent): void {
 export type ShiftReport = { ran: StaffId[]; skipped: StaffId[]; errors: string[] };
 
 /** One full shift of every staff member that is switched on. */
-export async function runShift(db: SupabaseClient, opts: { only?: StaffId; forceBrief?: boolean } = {}): Promise<ShiftReport> {
+export async function runShift(db: SupabaseClient, opts: { only?: StaffId; forceBrief?: boolean; forceScout?: boolean } = {}): Promise<ShiftReport> {
   const off = await disabledStaff(db);
   const report: ShiftReport = { ran: [], skipped: [], errors: [] };
   const jobs: [StaffId, () => Promise<unknown>][] = [
@@ -73,6 +74,8 @@ export async function runShift(db: SupabaseClient, opts: { only?: StaffId; force
     ["guard", () => screenBacklog(db)],
     ["finance", () => collect(db)],
     ["manager", () => dailyBrief(db, opts.forceBrief ?? false)],
+    // Last: web research is the slowest job and must not hold up the others.
+    ["scout", () => scout(db, opts.forceScout ?? false)],
   ];
   for (const [id, job] of jobs) {
     if (opts.only && opts.only !== id) continue;

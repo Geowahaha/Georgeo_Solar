@@ -2,7 +2,7 @@
  * The AI staff that run the marketplace. Each member owns a set of jobs (see ./jobs).
  * Names are shown in the admin control center, in notifications and on the home page.
  */
-export const STAFF_IDS = ["concierge", "leads", "verify", "guard", "finance", "manager"] as const;
+export const STAFF_IDS = ["concierge", "leads", "verify", "guard", "finance", "manager", "scout"] as const;
 export type StaffId = (typeof STAFF_IDS)[number];
 
 export type StaffMember = {
@@ -83,6 +83,17 @@ export const STAFF: Record<StaffId, StaffMember> = {
     },
     tone: "from-rose-300 to-red-600",
     initial: "M",
+  },
+  scout: {
+    id: "scout",
+    name: { th: "คุณสเกาต์", en: "Scout" },
+    role: { th: "หาลูกค้าและช่างจากอินเทอร์เน็ต", en: "Prospecting on the public web" },
+    does: {
+      th: "ค้นโพสต์สาธารณะของคนที่สนใจติดโซลาร์ ธุรกิจที่น่าจะติด และร้านช่างที่ควรชวนมาสมัคร แล้วส่งให้คุณตรวจก่อนติดต่อ",
+      en: "Finds public posts from people interested in solar, businesses that could install it and installers worth inviting, then queues them for you to review.",
+    },
+    tone: "from-cyan-300 to-indigo-600",
+    initial: "C",
   },
 };
 

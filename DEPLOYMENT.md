@@ -120,12 +120,12 @@ Supabase variables the pages show "opening soon" and quotes keep using the R2 fa
 5. Matching: an installer covers a job when they serve its province or the job is inside their service radius
    (distance from the shop pin, or the province centre when there is no pin). Nearest first, rating breaks ties.
 
-## AI staff (migration 005)
+## AI staff (migrations 005 and 006)
 
-Six staff members run the marketplace: concierge chat, lead desk, installer verification,
-moderation, collections and a daily brief. Control center: `/dashboard/staff` (admin only).
+Seven staff members run the marketplace: concierge chat, lead desk, installer verification,
+moderation, collections, a daily brief and a prospecting scout. Control center: `/dashboard/staff` (admin only).
 
-1. Run `supabase/migrations/005_ai_staff.sql` after 003 and 004.
+1. Run `supabase/migrations/005_ai_staff.sql` after 003 and 004, then `006_prospects.sql`.
 2. Worker secrets and variables (Cloudflare dashboard, Settings, Variables and Secrets):
 
 | Name | Needed | What it does |
@@ -142,5 +142,20 @@ transfer, anything about a review (reviews are flagged, never hidden automatical
 
 Customer names, phone numbers and addresses are not sent to the AI provider. The model sees
 province, system size, package price, roof details and the customer's free-text message.
+
+### Prospecting scout (migration 006)
+
+The scout searches the public web with Claude's hosted web search (AI mode only; it needs
+`ANTHROPIC_API_KEY`, and web search is billed per search on top of tokens). Every 8 hours it does
+one run: one kind of prospect (public posts from people interested in solar, businesses that could
+install it, installers to recruit) in one province, at most 8 finds, rotating through
+`SCOUT_PROVINCES` (comma-separated Thai province names; defaults to 11 large markets).
+Finds wait at `/dashboard/staff/prospects`. Nothing is contacted automatically: the admin opens the
+source page, copies the drafted invitation if useful, and marks the item contacted or skipped.
+
+Privacy (PDPA): for an individual's post only the link and the topic are stored, never a name,
+phone number or e-mail (enforced in code and by a table constraint). For businesses only contact
+details the business publishes are kept, and mobile numbers and personal mailboxes
+(gmail, hotmail ...) are dropped in code. Check each site's terms before posting an invitation there.
 
 The Worker entry is `worker-entry.mjs` (wraps `.open-next/worker.js` and adds the cron handler).

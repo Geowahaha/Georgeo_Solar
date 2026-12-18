@@ -44,6 +44,8 @@ function taskLink(t: Task): { href: string; label: string } | null {
       return { href: "/dashboard/marketplace", label: "เปิดหน้าค่าธรรมเนียม" };
     case "review_comment":
       return t.payload.leadId ? { href: `/market/${String(t.payload.leadId)}`, label: "ดูโพสต์งาน" } : null;
+    case "review_prospects":
+      return { href: "/dashboard/staff/prospects", label: "เปิดรายชื่อเป้าหมาย" };
     case "review_review":
       return { href: "/dashboard/installers", label: "เปิดหน้าผู้ติดตั้ง" };
     default:
@@ -58,7 +60,7 @@ export default async function StaffControlCenter() {
       <div className="p-8 text-slate-300">
         <h1 className="text-xl font-semibold text-white">ทีมงาน AI</h1>
         <p className="mt-2 max-w-xl text-sm text-slate-400">
-          ยังไม่ได้ตั้งค่า Supabase ทีมงาน AI ต้องใช้ฐานข้อมูลเพื่อดูลูกค้า ช่าง และค่าธรรมเนียม ตั้งค่าตาม DEPLOYMENT.md แล้วรัน migration 001 ถึง 005
+          ยังไม่ได้ตั้งค่า Supabase ทีมงาน AI ต้องใช้ฐานข้อมูลเพื่อดูลูกค้า ช่าง และค่าธรรมเนียม ตั้งค่าตาม DEPLOYMENT.md แล้วรัน migration 001 ถึง 006
         </p>
       </div>
     );
@@ -103,7 +105,7 @@ export default async function StaffControlCenter() {
               {ai ? "โหมด AI" : "โหมดกฎอัตโนมัติ"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-400">พนักงาน 6 คนดูแลลูกค้า ช่าง และเงินให้คุณ งานที่ต้องให้คนตัดสินใจจะมาอยู่ในกล่องงานด้านล่าง</p>
+          <p className="mt-1 text-sm text-slate-400">พนักงาน 7 คนดูแลลูกค้า ช่าง และเงินให้คุณ งานที่ต้องให้คนตัดสินใจจะมาอยู่ในกล่องงานด้านล่าง</p>
         </div>
         <form action={runShiftAction}>
           <button className={btnPrimary}>ให้ทุกคนทำงานตอนนี้</button>
@@ -240,7 +242,12 @@ export default async function StaffControlCenter() {
                     ? `คุยกับลูกค้า ${m?.chats24h ?? 0} ครั้งใน 24 ชม.`
                     : `ทำงานสำเร็จ ${st?.done ?? 0} ครั้งใน 7 วัน${st?.last ? ` · ล่าสุด ${when(st.last)}` : ""}`}
                 </p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {id === "scout" && (
+                    <Link href="/dashboard/staff/prospects" className={btnPrimary}>
+                      ดูรายชื่อเป้าหมาย
+                    </Link>
+                  )}
                   {id !== "concierge" && (
                     <form action={runShiftAction}>
                       <input type="hidden" name="staff" value={id} />
