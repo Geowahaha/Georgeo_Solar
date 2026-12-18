@@ -19,11 +19,12 @@ import { Link } from "@/i18n/navigation";
 import { computeQuote } from "@/lib/subsidy/calc";
 import { invertersForSize, SUBSIDY_THB } from "@/lib/subsidy/catalog";
 import { formatThb } from "@/components/subsidy/format";
+import { CONFIRM_ACCURACY_M, USELESS_ACCURACY_M, formatAccuracy, watchBestPosition, zoomForAccuracy } from "@/lib/maps/geolocate";
 import { NASA_TILES, ROOF_PIN_HTML, ROOF_ZOOM, SATELLITE_TILES, TH_CENTER as START_CENTER } from "@/lib/maps/tiles";
 
 /** Home hero: NASA Earth view → "use my current location" → fly down to the customer's roof. */
 type Phase = "idle" | "locating" | "flying" | "located";
-type GeoError = "denied" | "unavailable" | "unsupported" | null;
+type GeoError = "denied" | "unavailable" | "unsupported" | "coarse" | null;
 type Spot = { lat: number; lng: number; accuracy: number | null };
 type SearchHit = { label: string; lat: number; lng: number };
 
@@ -31,12 +32,12 @@ type SearchHit = { label: string; lat: number; lng: number };
  * Map centre that keeps the roof pin clear of the result card: above it on
  * phones (card along the bottom), to the right of it on desktop (card on the left).
  */
-function roofViewCenter(map: LeafletMap, lat: number, lng: number) {
+function roofViewCenter(map: LeafletMap, lat: number, lng: number, zoom: number = ROOF_ZOOM) {
   const size = map.getSize();
   const desktop = size.x >= 640;
   const offset = desktop ? [-Math.min(240, size.x * 0.18), 0] : [0, size.y * 0.24];
-  const p = map.project([lat, lng], ROOF_ZOOM).add(offset as [number, number]);
-  return map.unproject(p, ROOF_ZOOM);
+  const p = map.project([lat, lng], zoom).add(offset as [number, number]);
+  return map.unproject(p, zoom);
 }
 
 export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number }) {
@@ -88,7 +89,7 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
 
   /** Drop / move the roof pin and make the map interactive. */
   const placePin = useCallback(
-    (lat: number, lng: number, accuracy: number | null, fly: boolean) => {
+    (lat: number, lng: number, accuracy: number | null, fly: boolean, zoom: number = ROOF_ZOOM) => {
       const L = leafletRef.current;
       const map = mapRef.current;
       if (!L || !map) return;
@@ -126,11 +127,11 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
         setPhase("flying");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reduce) {
-          map.setView(roofViewCenter(map, lat, lng), ROOF_ZOOM);
+          map.setView(roofViewCenter(map, lat, lng, zoom), zoom);
           setPhase("located");
         } else {
           map.once("moveend", () => setPhase("located"));
-          map.flyTo(roofViewCenter(map, lat, lng), ROOF_ZOOM, { duration: 4, easeLinearity: 0.15 });
+          map.flyTo(roofViewCenter(map, lat, lng, zoom), zoom, { duration: 4, easeLinearity: 0.15 });
         }
       } else {
         setPhase("located");
@@ -189,21 +190,26 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
     };
   }, [placePin]);
 
+  const stopWatchRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWatchRef.current?.(), []);
+
   const useMyLocation = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation || !window.isSecureContext) {
-      setGeoError("unsupported");
-      return;
-    }
+    stopWatchRef.current?.();
     setGeoError(null);
     setPhase("locating");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => placePin(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, true),
-      (err) => {
-        setPhase(spot ? "located" : "idle");
-        setGeoError(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable");
+    // Watch for a few seconds: the first answer is often a coarse IP/cell guess.
+    stopWatchRef.current = watchBestPosition({
+      onImprove: () => {},
+      onDone: (best, failure) => {
+        stopWatchRef.current = null;
+        if (!best || best.accuracy > USELESS_ACCURACY_M) {
+          setPhase(spot ? "located" : "idle");
+          setGeoError(best ? "coarse" : (failure ?? "unavailable"));
+          return;
+        }
+        placePin(best.lat, best.lng, best.accuracy, true, zoomForAccuracy(best.accuracy));
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
+    });
   };
 
   const reset = () => {
@@ -357,14 +363,16 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
               <Check className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-lg font-bold">{t("foundTitle")}</p>
+              <p className="text-lg font-bold">
+                {spot.accuracy != null && spot.accuracy > CONFIRM_ACCURACY_M ? t("foundTitleApprox") : t("foundTitle")}
+              </p>
               <p className="mt-0.5 line-clamp-2 text-sm text-white/65">
                 {address ?? `${spot.lat.toFixed(5)}, ${spot.lng.toFixed(5)}`}
               </p>
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-amber-200/90">
                 <Move className="h-3.5 w-3.5" />
                 {spot.accuracy != null
-                  ? t("dragHintAccuracy", { m: Math.round(spot.accuracy) })
+                  ? t("dragHintAccuracy", { m: formatAccuracy(spot.accuracy, locale) })
                   : t("dragHint")}
               </p>
             </div>

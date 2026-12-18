@@ -37,6 +37,7 @@ import {
   type RoofType,
 } from "@/lib/subsidy/roof";
 import { YIELD_KWH_PER_KWP_YEAR } from "@/lib/subsidy/catalog";
+import { CONFIRM_ACCURACY_M, USELESS_ACCURACY_M, formatAccuracy, watchBestPosition, zoomForAccuracy } from "@/lib/maps/geolocate";
 import { NASA_TILES, ROOF_PIN_HTML, ROOF_ZOOM, ROOF_ZOOM_OK, SATELLITE_TILES, TH_CENTER } from "@/lib/maps/tiles";
 import type { RoofInsights } from "@/app/api/roof-insights/route";
 
@@ -80,8 +81,11 @@ export function RoofPinMap({ initial, onChange }: Props) {
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(initial ?? null);
   const [zoom, setZoom] = useState(initial ? ROOF_ZOOM : 6);
   const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState<"denied" | "unavailable" | "unsupported" | null>(null);
+  const [geoError, setGeoError] = useState<"denied" | "unavailable" | "unsupported" | "coarse" | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
+  /** Pin came from a rough location fix: the customer must drag/tap it onto their roof. */
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const stopWatchRef = useRef<(() => void) | null>(null);
 
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
@@ -102,6 +106,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
     if (!L || !map) return;
     setPin({ lat, lng });
     setGeoError(null);
+    setUnconfirmed(false);
     if (pinRef.current) pinRef.current.setLatLng([lat, lng]);
     else {
       pinRef.current = L.marker([lat, lng], {
@@ -112,7 +117,9 @@ export function RoofPinMap({ initial, onChange }: Props) {
         .addTo(map)
         .on("dragend", () => {
           const p = pinRef.current!.getLatLng();
+          stopWatchRef.current?.();
           setAccuracy(null);
+          setUnconfirmed(false);
           setPin({ lat: p.lat, lng: p.lng });
         });
     }
@@ -148,6 +155,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
         if (drawingRef.current) {
           setOutline((o) => [...o, [e.latlng.lat, e.latlng.lng]]);
         } else {
+          stopWatchRef.current?.();
           setAccuracy(null);
           movePin(e.latlng.lat, e.latlng.lng, map.getZoom() < 15);
         }
@@ -216,7 +224,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
   }, [pin]);
 
   const site = useMemo<SiteInfo | null>(() => {
-    if (!pin) return null;
+    if (!pin || unconfirmed) return null;
     const segs = insights?.google?.segments ?? [];
     const best = bestSegment(segs);
     const drawnArea = outline.length >= 3 ? polygonAreaM2(outline) : null;
@@ -252,7 +260,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
       panelsFit,
       recommendedKw: panelsFit != null ? recommendSize(panelsFit) : null,
     };
-  }, [pin, zoom, insights, outline, drawing]);
+  }, [pin, unconfirmed, zoom, insights, outline, drawing]);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -263,25 +271,35 @@ export function RoofPinMap({ initial, onChange }: Props) {
   /* ---------- actions ---------- */
 
   const locate = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation || !window.isSecureContext) {
-      setGeoError("unsupported");
-      return;
-    }
+    stopWatchRef.current?.();
     setLocating(true);
     setGeoError(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setAccuracy(pos.coords.accuracy);
-        movePin(pos.coords.latitude, pos.coords.longitude, true);
+    const map = mapRef.current;
+    stopWatchRef.current = watchBestPosition({
+      // Show progress while the device refines its fix (Wi-Fi/GPS often lands a few seconds later).
+      onImprove: (fix) => {
+        setAccuracy(fix.accuracy);
+        if (fix.accuracy <= USELESS_ACCURACY_M) {
+          movePin(fix.lat, fix.lng, false);
+          map?.flyTo([fix.lat, fix.lng], zoomForAccuracy(fix.accuracy), { duration: 1.2 });
+          if (fix.accuracy > CONFIRM_ACCURACY_M) setUnconfirmed(true);
+        } else {
+          map?.flyTo([fix.lat, fix.lng], zoomForAccuracy(fix.accuracy), { duration: 1.2 });
+        }
       },
-      (err) => {
+      onDone: (best, failure) => {
         setLocating(false);
-        setGeoError(err.code === err.PERMISSION_DENIED ? "denied" : "unavailable");
+        stopWatchRef.current = null;
+        if (!best) return setGeoError(failure ?? "unavailable");
+        if (best.accuracy > USELESS_ACCURACY_M) {
+          // IP-based guess (desktop without Wi-Fi location): never pretend it's their house.
+          setGeoError("coarse");
+        }
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
+    });
   };
+
+  useEffect(() => () => stopWatchRef.current?.(), []);
 
   const onQuery = (v: string) => {
     setQuery(v);
@@ -348,6 +366,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
                     onClick={() => {
                       setQuery("");
                       setHits([]);
+                      stopWatchRef.current?.();
                       setAccuracy(null);
                       movePin(h.lat, h.lng, true);
                     }}
@@ -380,7 +399,12 @@ export function RoofPinMap({ initial, onChange }: Props) {
 
         {/* Zoom status */}
         <div className="pointer-events-none absolute top-3 left-3 z-[500] flex flex-col items-start gap-2">
-          {pin ? (
+          {pin && unconfirmed ? (
+            <span className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-2xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-black shadow-lg">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              {t("confirmPin")}
+            </span>
+          ) : pin ? (
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur",
@@ -397,12 +421,14 @@ export function RoofPinMap({ initial, onChange }: Props) {
           )}
           {accuracy != null ? (
             <span className="rounded-full bg-black/70 px-3 py-1 text-[11px] text-white/80 backdrop-blur">
-              {t("accuracy", { m: Math.round(accuracy) })}
+              {locating
+                ? t("refining", { m: formatAccuracy(accuracy, locale) })
+                : t("accuracy", { m: formatAccuracy(accuracy, locale) })}
             </span>
           ) : null}
         </div>
 
-        {pin && !zoomOk ? (
+        {pin && !zoomOk && !unconfirmed ? (
           <button
             type="button"
             onClick={zoomToRoof}
