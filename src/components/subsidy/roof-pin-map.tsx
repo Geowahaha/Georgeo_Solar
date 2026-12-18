@@ -415,7 +415,7 @@ export function RoofPinMap({ initial, onChange }: Props) {
 
         {/* Drawing toolbar */}
         {drawing ? (
-          <div className="absolute inset-x-3 bottom-3 z-[500] rounded-2xl bg-black/85 p-3 text-white shadow-xl backdrop-blur">
+          <div className="absolute bottom-3 left-3 right-14 z-[500] rounded-2xl bg-black/85 p-3 text-white shadow-xl backdrop-blur">
             <p className="text-xs text-white/80">
               {t("drawHelp")} · {t("drawPoints", { n: outline.length })}
               {outline.length >= 3 ? ` · ≈ ${nf(polygonAreaM2(outline))} ${t("m2")}` : ""}

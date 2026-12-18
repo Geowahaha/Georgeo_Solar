@@ -86,21 +86,6 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
   const [previews, setPreviews] = useState<Partial<Record<UploadKind, string>>>({});
   const [clientError, setClientError] = useState<string | null>(null);
   const [site, setSite] = useState<SiteInfo | null>(null);
-  // Follow the roof analysis' recommended size until the customer picks one themselves.
-  const sizeTouched = useRef(false);
-  const recommendedKw = site?.recommendedKw ?? null;
-  // Arriving from the home page with a pinned roof: jump straight to the map.
-  useEffect(() => {
-    if (!initialLocation) return;
-    const id = setTimeout(
-      () => document.getElementById("roof-site")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      400,
-    );
-    return () => clearTimeout(id);
-  }, [initialLocation]);
-  useEffect(() => {
-    if (recommendedKw && !sizeTouched.current) setSizeKw(recommendedKw);
-  }, [recommendedKw]);
   const formRef = useRef<HTMLFormElement>(null);
 
   const size = getSize(sizeKw)!;
@@ -372,10 +357,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                 <button
                   key={s.kw}
                   type="button"
-                  onClick={() => {
-                    sizeTouched.current = true;
-                    setSizeKw(s.kw);
-                  }}
+                  onClick={() => setSizeKw(s.kw)}
                   aria-pressed={sizeKw === s.kw}
                   className={cn(
                     "rounded-xl border p-4 text-left transition",
@@ -387,7 +369,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                   {s.subsidyEligible ? (
                     <p className="mt-2 text-[11px] font-semibold text-emerald-400">{t("sizeEligible")}</p>
                   ) : null}
-                  {site?.recommendedKw === s.kw ? (
+                  {site?.panelsFit != null && s.basePanels <= site.panelsFit ? (
                     <p className="mt-1 text-[11px] font-semibold text-amber-300">{t("sizeRecommended")}</p>
                   ) : null}
                 </button>

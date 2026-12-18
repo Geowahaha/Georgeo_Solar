@@ -230,7 +230,7 @@
     "panelsRemove": "Remove a panel",
     "locationPinned": "Your roof location is pinned from the home page. Please check the address.",
     "siteLabel": "House & roof location",
-    "sizeRecommended": "Recommended for your roof",
+    "sizeRecommended": "Fits your roof",
     "sizeTooBig": "Our analysis fits about {n} panels on your roof. This size may need more space; we'll confirm at the survey.",
     "savingsNoteSite": "Based on sunlight at your pinned roof, {yield} kWh per kWp per year, at {tariff} THB per kWh. Actual results depend on your roof and usage."
   },
@@ -310,7 +310,7 @@
     "sunSourceAvg": "Thailand average",
     "panelsFit": "Panels that fit",
     "panelsValue": "{n} panels (≈ {kwp} kWp)",
-    "recommended": "Recommended system",
+    "recommended": "Roof supports up to",
     "tooSmall": "Roof smaller than 3 kW",
     "draw": "Measure your roof yourself (tap its corners) for accuracy",
     "redraw": "Redraw roof outline",
