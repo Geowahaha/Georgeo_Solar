@@ -72,3 +72,23 @@ See `/.env.example` for Facebook variables used by `/projects`.
 1. Run `supabase/migrations/002_subsidy_quotes.sql` in the Supabase SQL editor. It creates `subsidy_quotes`, `subsidy_quote_files` and the private `subsidy-docs` bucket.
 2. Edit prices, products, vendor codes and LINE ID in `src/lib/subsidy/catalog.ts`. All prices include 7% VAT. The server recomputes every quote from this file.
 3. Admins see saved quotes at `/dashboard/subsidy`. Customers get a printable quote at `/subsidy/quote/<id>` right after submitting.
+
+## Cloudflare Workers (OpenNext)
+
+The app runs on Cloudflare Workers through `@opennextjs/cloudflare`. Config: `wrangler.jsonc` (worker name `jdsolar`) and `open-next.config.ts`.
+
+**Option A: Workers Builds (auto-deploy from GitHub, recommended)**
+1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `Georgeo_Solar`.
+2. Build command: `npx opennextjs-cloudflare build`. Deploy command: `npx opennextjs-cloudflare deploy`.
+3. Under build variables add every `NEXT_PUBLIC_*` value from `.env.example` (they are baked in at build time).
+4. Under the Worker's Settings → Variables and Secrets add `SUPABASE_SERVICE_ROLE_KEY` (as a secret), plus any optional server vars (`N8N_WEBHOOK_URL`, `FACEBOOK_PAGE_ACCESS_TOKEN`).
+5. In Supabase Auth → URL configuration, add the `*.workers.dev` (or custom) domain as a redirect URL and set `NEXT_PUBLIC_SITE_URL` to it.
+
+**Option B: from a terminal**
+```bash
+npx wrangler login            # or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+npm run deploy                # needs NEXT_PUBLIC_* in .env or the shell
+```
+
+`npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
