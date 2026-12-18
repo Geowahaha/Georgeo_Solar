@@ -7,6 +7,44 @@ import { formatThb } from "@/components/subsidy/format";
 import { BATTERIES, COMPANY, INCLUDED_SERVICES, PANEL, getInverter } from "@/lib/subsidy/catalog";
 import type { QuoteBreakdown } from "@/lib/subsidy/calc";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
+import { getQuoteR2 } from "@/lib/subsidy/r2-store";
+
+type LoadedQuote = {
+  quote_label: string;
+  full_name: string;
+  phone: string;
+  contact_email: string;
+  address: string;
+  utility: string;
+  created_at: string;
+  breakdown: unknown;
+};
+
+/** Supabase when configured, otherwise the Cloudflare R2 quote store. */
+async function loadQuote(id: string): Promise<LoadedQuote | null> {
+  const sr = getServiceRoleClient();
+  if (sr.ok) {
+    const { data } = await sr.client
+      .from("subsidy_quotes")
+      .select("quote_no, full_name, phone, contact_email, address, utility, created_at, breakdown")
+      .eq("id", id)
+      .maybeSingle();
+    if (data) return { ...data, quote_label: `JD-${String(data.quote_no).padStart(5, "0")}` };
+  }
+  const r = await getQuoteR2(id);
+  return r
+    ? {
+        quote_label: r.quoteNo,
+        full_name: r.fullName,
+        phone: r.phone,
+        contact_email: r.contactEmail,
+        address: r.address,
+        utility: r.utility,
+        created_at: r.createdAt,
+        breakdown: r.breakdown,
+      }
+    : null;
+}
 
 type Props = { params: Promise<{ locale: string; id: string }> };
 
@@ -27,13 +65,7 @@ export default async function SubsidyQuotePage({ params }: Props) {
   setRequestLocale(locale);
   if (!UUID_RE.test(id)) notFound();
 
-  const sr = getServiceRoleClient();
-  if (!sr.ok) notFound();
-  const { data: q } = await sr.client
-    .from("subsidy_quotes")
-    .select("id, quote_no, full_name, phone, contact_email, address, utility, created_at, breakdown")
-    .eq("id", id)
-    .maybeSingle();
+  const q = await loadQuote(id);
   if (!q) notFound();
 
   const t = await getTranslations("Subsidy");
@@ -44,6 +76,7 @@ export default async function SubsidyQuotePage({ params }: Props) {
   const thb = (n: number, d = 2) => `${formatThb(n, locale, d)} ${t("currency")}`;
   const date = new Date(q.created_at).toLocaleDateString(locale === "th" ? "th-TH" : "en-GB", {
     dateStyle: "long",
+    timeZone: "Asia/Bangkok",
   });
 
   return (
@@ -57,7 +90,7 @@ export default async function SubsidyQuotePage({ params }: Props) {
           <div className="text-right text-sm">
             <p className="text-xl font-bold">{t("quotePageTitle")}</p>
             <p>
-              {t("quoteNo")} JD-{String(q.quote_no).padStart(5, "0")}
+              {t("quoteNo")} {q.quote_label}
             </p>
             <p>
               {t("quoteDate")} {date}

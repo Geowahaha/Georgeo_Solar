@@ -21,6 +21,11 @@
       // ISR / revalidation cache (bucket already exists in the account).
       "binding": "NEXT_INC_CACHE_R2_BUCKET",
       "bucket_name": "georgeo-solar-opennext-cache"
+    },
+    {
+      // Customer quotes + photos when Supabase isn't configured (prefix "jdsolar-quotes/").
+      "binding": "QUOTES_BUCKET",
+      "bucket_name": "georgeo-solar-opennext-cache"
     }
   ],
   "images": {
@@ -35,6 +40,10 @@
       {
         "binding": "NEXT_INC_CACHE_R2_BUCKET",
         "bucket_name": "georgeo-solar-opennext-cache"
+      },
+      {
+        "binding": "QUOTES_BUCKET",
+        "bucket_name": "georgeo-solar-opennext-cache"
       }
     ],
     "images": {
@@ -42,6 +51,7 @@
     }
   }
   // Secret (set in the dashboard → Settings → Variables and Secrets):
-  //   SUPABASE_SERVICE_ROLE_KEY
+  //   SUPABASE_SERVICE_ROLE_KEY   (optional: without Supabase, quotes are kept in R2)
+  //   QUOTES_ADMIN_KEY            (team view at /subsidy/admin?key=…)
   // NEXT_PUBLIC_* values must be Build variables (they are baked in at build time).
 }
