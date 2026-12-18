@@ -10,6 +10,7 @@ import {
   INCLUDED_SERVICES,
   PANEL,
   SUBSIDY_THB,
+  PROGRAM,
   SYSTEM_SIZES,
   TARIFF_THB_PER_KWH,
   YIELD_KWH_PER_KWP_YEAR,
@@ -550,15 +551,31 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                   onChange={(e) => setApplySubsidy(e.target.checked)}
                   className="mt-0.5 accent-amber-400"
                 />
-                <span>
-                  {t("applySubsidy")}
-                  {!size.subsidyEligible ? <span className="block text-neutral-500">{t("applySubsidyIneligible")}</span> : null}
-                </span>
+                <span>{t("applySubsidy")}</span>
               </label>
-              <div className="rounded-xl bg-amber-400/10 p-4 text-center">
-                <p className="text-xs text-neutral-300">{t("youPay")}</p>
-                <p className="text-3xl font-bold text-amber-300">{thb(quote.customerPays)}</p>
-              </div>
+              {quote.subsidyPayout === "promptpay" ? (
+                <div className="space-y-2 rounded-xl bg-amber-400/10 p-4">
+                  <div className="text-center">
+                    <p className="text-xs text-neutral-300">{t("payUpfront")}</p>
+                    <p className="text-3xl font-bold text-amber-300">{thb(quote.upfrontThb)}</p>
+                  </div>
+                  <dl className="space-y-1 text-xs">
+                    <Row label={t("refundPromptPay")} value={`+${thb(quote.subsidy)}`} accent />
+                    <Row label={t("netCost")} value={thb(quote.customerPays)} strong />
+                  </dl>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-amber-400/10 p-4 text-center">
+                  <p className="text-xs text-neutral-300">{t("youPay")}</p>
+                  <p className="text-3xl font-bold text-amber-300">{thb(quote.customerPays)}</p>
+                </div>
+              )}
+              {quote.subsidyPayout ? (
+                <p className="rounded-lg border border-white/10 px-3 py-2 text-[11px] leading-relaxed text-neutral-400">
+                  {t(quote.subsidyPayout === "vendor" ? "payoutVendor" : "payoutPromptPay")}{" "}
+                  {t("payoutLoan", { rate: PROGRAM.loanRatePct, years: PROGRAM.loanYears })}
+                </p>
+              ) : null}
               {(() => {
                 // Use the satellite sunlight for this roof when we have it.
                 const yieldKwh = site?.yieldKwhPerKwp ?? YIELD_KWH_PER_KWP_YEAR;

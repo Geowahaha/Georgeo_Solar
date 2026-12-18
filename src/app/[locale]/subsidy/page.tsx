@@ -6,6 +6,7 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { SubsidyQuoteBuilder, type InitialLocation } from "@/components/subsidy/subsidy-quote-builder";
 import { COMPANY } from "@/lib/subsidy/catalog";
 import { getSubsidyQuoteCount } from "@/lib/subsidy/stats";
+import { ProgramInfo } from "@/components/subsidy/program-info";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -81,6 +82,7 @@ export default async function SubsidyPage({ params, searchParams }: Props) {
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
           <SubsidyQuoteBuilder key={locale} initialLocation={initialLocation} />
         </div>
+        <ProgramInfo />
       </main>
       <MarketingFooter />
     </div>

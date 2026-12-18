@@ -92,9 +92,22 @@ export default async function SubsidyQuotePage({ params }: Props) {
             {b.subsidy > 0 ? (
               <tr className="text-emerald-700"><td className="py-2">{t("subsidy")}</td><td className="py-2 text-right">-{thb(b.subsidy)}</td></tr>
             ) : null}
-            <tr className="bg-amber-50 text-lg font-bold"><td className="px-2 py-3">{t("youPay")}</td><td className="px-2 py-3 text-right">{thb(b.customerPays)}</td></tr>
+            {b.subsidyPayout === "promptpay" ? (
+              <>
+                <tr className="bg-amber-50 text-lg font-bold"><td className="px-2 py-3">{t("payUpfront")}</td><td className="px-2 py-3 text-right">{thb(b.upfrontThb)}</td></tr>
+                <tr className="text-emerald-700"><td className="py-2">{t("refundPromptPay")}</td><td className="py-2 text-right">+{thb(b.subsidy)}</td></tr>
+                <tr className="font-semibold"><td className="py-2">{t("netCost")}</td><td className="py-2 text-right">{thb(b.customerPays)}</td></tr>
+              </>
+            ) : (
+              <tr className="bg-amber-50 text-lg font-bold"><td className="px-2 py-3">{t("youPay")}</td><td className="px-2 py-3 text-right">{thb(b.customerPays)}</td></tr>
+            )}
           </tbody>
         </table>
+        {b.subsidyPayout ? (
+          <p className="mt-2 text-xs text-neutral-500">
+            {t(b.subsidyPayout === "vendor" ? "payoutVendor" : "payoutPromptPay")}
+          </p>
+        ) : null}
 
         <section className="mt-6 text-sm">
           <p className="font-semibold">{t("included")}</p>

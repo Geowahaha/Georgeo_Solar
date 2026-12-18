@@ -27,6 +27,18 @@ type GeoError = "denied" | "unavailable" | "unsupported" | null;
 type Spot = { lat: number; lng: number; accuracy: number | null };
 type SearchHit = { label: string; lat: number; lng: number };
 
+/**
+ * Map centre that keeps the roof pin clear of the result card: above it on
+ * phones (card along the bottom), to the right of it on desktop (card on the left).
+ */
+function roofViewCenter(map: LeafletMap, lat: number, lng: number) {
+  const size = map.getSize();
+  const desktop = size.x >= 640;
+  const offset = desktop ? [-Math.min(240, size.x * 0.18), 0] : [0, size.y * 0.24];
+  const p = map.project([lat, lng], ROOF_ZOOM).add(offset as [number, number]);
+  return map.unproject(p, ROOF_ZOOM);
+}
+
 export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number }) {
   const t = useTranslations("Locator");
   const locale = useLocale();
@@ -114,11 +126,11 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
         setPhase("flying");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reduce) {
-          map.setView([lat, lng], ROOF_ZOOM);
+          map.setView(roofViewCenter(map, lat, lng), ROOF_ZOOM);
           setPhase("located");
         } else {
           map.once("moveend", () => setPhase("located"));
-          map.flyTo([lat, lng], ROOF_ZOOM, { duration: 4, easeLinearity: 0.15 });
+          map.flyTo(roofViewCenter(map, lat, lng), ROOF_ZOOM, { duration: 4, easeLinearity: 0.15 });
         }
       } else {
         setPhase("located");
@@ -339,7 +351,7 @@ export function RoofLocatorHero({ customerCount = 0 }: { customerCount?: number 
 
       {/* Located: roof card */}
       {located && spot ? (
-        <div className="roof-card absolute inset-x-3 bottom-3 z-[500] mx-auto max-w-lg rounded-3xl border border-white/15 bg-neutral-950/90 p-5 text-white shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:bottom-6 sm:p-6">
+        <div className="roof-card absolute inset-x-3 bottom-3 z-[500] mx-auto max-w-lg sm:inset-x-auto sm:left-8 sm:mx-0 sm:w-[440px] rounded-3xl border border-white/15 bg-neutral-950/90 p-5 text-white shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:bottom-6 sm:p-6">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">
               <Check className="h-5 w-5" />
