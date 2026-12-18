@@ -75,7 +75,7 @@ See `/.env.example` for Facebook variables used by `/projects`.
 
 ## Cloudflare Workers (OpenNext)
 
-The app runs on Cloudflare Workers through `@opennextjs/cloudflare`. Config: `wrangler.jsonc` (worker name `jdsolar`) and `open-next.config.ts`.
+The app runs on Cloudflare Workers through `@opennextjs/cloudflare`. Config: `wrangler.jsonc` (worker name `georgeo-solar`, R2 cache bucket `georgeo-solar-opennext-cache`) and `open-next.config.ts`.
 
 **Option A: Workers Builds (auto-deploy from GitHub, recommended)**
 1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → `Georgeo_Solar`.

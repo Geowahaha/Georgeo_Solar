@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "jdsolar",
+  // Must match the Worker created in the Cloudflare dashboard (Workers Builds).
+  "name": "georgeo-solar",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -12,11 +13,21 @@
     {
       // Self-reference binding used by OpenNext; must match "name" above.
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "jdsolar"
+      "service": "georgeo-solar"
     }
   ],
+  "r2_buckets": [
+    {
+      // ISR / revalidation cache (bucket already exists in the account).
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "georgeo-solar-opennext-cache"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
   "observability": { "enabled": true }
-  // Secrets (set once with `npx wrangler secret put <NAME>`):
+  // Secret (set in the dashboard → Settings → Variables and Secrets):
   //   SUPABASE_SERVICE_ROLE_KEY
-  // Public build-time vars (NEXT_PUBLIC_*) must be present in the shell or .env when running `npm run deploy`.
+  // NEXT_PUBLIC_* values must be Build variables (they are baked in at build time).
 }
