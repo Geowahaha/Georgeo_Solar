@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus, MapPin } from "lucide-react";
+import { ExternalLink, CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus, MapPin } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   BATTERIES,
@@ -28,6 +28,9 @@ import { createSubsidyQuoteAction, type SubsidyQuoteState } from "@/actions/subs
 import { cn } from "@/lib/utils";
 import { RoofPinMap, type SiteInfo } from "./roof-pin-map";
 import { formatThb } from "./format";
+
+const RIGHT_STATUSES = ["registered", "not_yet", "none"] as const;
+type RightStatus = (typeof RIGHT_STATUSES)[number];
 
 const inputClass =
   "w-full rounded-lg border border-white/15 bg-neutral-950 px-3 py-2.5 text-[15px] text-white placeholder:text-neutral-500 focus:border-amber-400/70 focus:ring-2 focus:ring-amber-400/20 focus:outline-none";
@@ -82,7 +85,14 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
   const [inverterId, setInverterId] = useState<string>(invertersForSize(3)[0].id);
   const [batteryId, setBatteryId] = useState<string | null>(null);
   const [extraPanels, setExtraPanels] = useState(0);
-  const [applySubsidy, setApplySubsidy] = useState(true);
+  /**
+   * People Solar right: "registered" = already has it (screenshot required),
+   * "not_yet" = we show how to register and JDSOLAR can do it for them,
+   * "none" = not using the subsidy (e.g. not eligible or taking the tax deduction).
+   */
+  const [rightStatus, setRightStatus] = useState<RightStatus>("registered");
+  const [registrationHelp, setRegistrationHelp] = useState(true);
+  const applySubsidy = rightStatus !== "none";
   const [consent, setConsent] = useState(false);
   const [previews, setPreviews] = useState<Partial<Record<UploadKind, string>>>({});
   const [clientError, setClientError] = useState<string | null>(null);
@@ -190,7 +200,11 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
     const fd = new FormData(e.currentTarget);
     for (const kind of UPLOAD_KINDS) {
       const f = fd.get(`file_${kind}`);
-      if (!(f instanceof File) || f.size === 0) return `file_${kind}`;
+      const optional = kind === "subsidy" && rightStatus !== "registered";
+      if (!(f instanceof File) || f.size === 0) {
+        if (optional) continue;
+        return `file_${kind}`;
+      }
       if (f.size > MAX_UPLOAD_BYTES) return "fileTooLarge";
       if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return "fileType";
     }
@@ -268,6 +282,8 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
       <input type="hidden" name="batteryId" value={isHybrid && batteryId ? batteryId : ""} />
       <input type="hidden" name="extraPanels" value={Math.min(extraPanels, cap)} />
       <input type="hidden" name="applySubsidy" value={String(applySubsidy && size.subsidyEligible)} />
+      <input type="hidden" name="rightStatus" value={rightStatus} />
+      <input type="hidden" name="registrationHelp" value={String(rightStatus === "not_yet" && registrationHelp)} />
       <input type="hidden" name="consent" value={String(consent)} />
 
       <div className="space-y-8">
@@ -340,11 +356,75 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
             </div>
           </div>
 
+          <div className="mt-6">
+            <p className="text-sm font-medium text-neutral-200">
+              {t("rightLabel")} <span className="text-amber-400">*</span>
+            </p>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-3">
+              {RIGHT_STATUSES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setRightStatus(st)}
+                  aria-pressed={rightStatus === st}
+                  className={cn(
+                    "rounded-lg border px-3 py-2.5 text-left text-sm",
+                    rightStatus === st ? "border-amber-400 bg-amber-400/10" : "border-white/15 hover:border-white/30",
+                  )}
+                >
+                  {t(`right_${st}`)}
+                </button>
+              ))}
+            </div>
+            {rightStatus === "not_yet" ? (
+              <div className="mt-3 space-y-3 rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-4 text-sm">
+                <p className="font-semibold text-emerald-300">{t("regTitle")}</p>
+                <p className="text-neutral-300">{t("regIntro")}</p>
+                <ol className="list-decimal space-y-1 pl-5 text-neutral-300">
+                  {(["regStep1", "regStep2", "regStep3", "regStep4", "regStep5"] as const).map((k) => (
+                    <li key={k}>{t(k)}</li>
+                  ))}
+                </ol>
+                <p className="text-xs text-neutral-400">{t("regNeed")}</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <a
+                    href={PROGRAM.registerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 font-semibold text-white hover:bg-white/15"
+                  >
+                    {t("regOpen")} <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+                <label className="flex items-start gap-2 rounded-lg bg-black/30 p-3 text-neutral-200">
+                  <input
+                    type="checkbox"
+                    checked={registrationHelp}
+                    onChange={(e) => setRegistrationHelp(e.target.checked)}
+                    className="mt-0.5 accent-amber-400"
+                  />
+                  <span>
+                    <span className="font-semibold">{t("regHelp")}</span>
+                    <span className="block text-xs text-neutral-400">{t("regHelpBody")}</span>
+                  </span>
+                </label>
+              </div>
+            ) : null}
+            {rightStatus === "none" ? (
+              <p className="mt-3 rounded-lg bg-white/5 px-3 py-2 text-xs text-neutral-400">{t("rightNoneNote")}</p>
+            ) : null}
+          </div>
+
           <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
             {UPLOAD_KINDS.map((kind) => (
               <label key={kind} className="block cursor-pointer">
                 <span className="block min-h-[4em] sm:min-h-[2.5em] text-xs font-medium text-neutral-200 sm:text-sm">
-                  {uploadLabels[kind]} <span className="text-amber-400">*</span>
+                  {uploadLabels[kind]}{" "}
+                  {kind === "subsidy" && rightStatus !== "registered" ? (
+                    <span className="text-neutral-500">{t("optional")}</span>
+                  ) : (
+                    <span className="text-amber-400">*</span>
+                  )}
                 </span>
                 <div className="mt-1.5 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl border border-dashed border-white/20 bg-neutral-950 hover:border-amber-400/60">
                   {previews[kind] ? (
@@ -565,19 +645,13 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                 <Row label={t("vat")} value={thb(quote.vat, 2)} />
                 <Row label={t("total")} value={thb(quote.totalInclVat, 2)} strong />
                 {quote.subsidy > 0 ? (
-                  <Row label={t("subsidy")} value={`-${thb(quote.subsidy, 2)}`} accent />
+                  <Row
+                    label={rightStatus === "not_yet" ? t("subsidyPending") : t("subsidy")}
+                    value={`-${thb(quote.subsidy, 2)}`}
+                    accent
+                  />
                 ) : null}
               </dl>
-              <label className="flex items-start gap-2 text-xs text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={applySubsidy && size.subsidyEligible}
-                  disabled={!size.subsidyEligible || SUBSIDY_THB === 0}
-                  onChange={(e) => setApplySubsidy(e.target.checked)}
-                  className="mt-0.5 accent-amber-400"
-                />
-                <span>{t("applySubsidy")}</span>
-              </label>
               {quote.subsidyPayout === "promptpay" ? (
                 <div className="space-y-2 rounded-xl bg-amber-400/10 p-4">
                   <div className="text-center">

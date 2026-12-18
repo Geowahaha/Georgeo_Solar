@@ -46,6 +46,9 @@ export const subsidyQuoteSchema = z.object({
     .transform((v) => (v ? v : null)),
   extraPanels: z.coerce.number().int().min(0),
   applySubsidy: z.coerce.boolean(),
+  /** People Solar right: registered / not_yet (we help) / none (no subsidy). */
+  rightStatus: z.enum(["registered", "not_yet", "none"]).default("registered"),
+  registrationHelp: z.boolean().default(false),
   /** Roof pin + satellite roof analysis from the map picker (JSON). */
   site: z
     .string()

@@ -53,6 +53,8 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
     batteryId: formData.get("batteryId") || undefined,
     extraPanels: formData.get("extraPanels") ?? 0,
     applySubsidy: formData.get("applySubsidy") === "true",
+    rightStatus: formData.get("rightStatus") || undefined,
+    registrationHelp: formData.get("registrationHelp") === "true",
     consent: formData.get("consent") === "true",
   });
   if (!parsed.success) {
@@ -64,7 +66,11 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const files: { kind: (typeof UPLOAD_KINDS)[number]; file: File }[] = [];
   for (const kind of UPLOAD_KINDS) {
     const f = formData.get(`file_${kind}`);
-    if (!(f instanceof File) || f.size === 0) return { ok: false, code: `file_${kind}` };
+    if (!(f instanceof File) || f.size === 0) {
+      // The subsidy screenshot only exists once the customer has the right.
+      if (kind === "subsidy" && data.rightStatus !== "registered") continue;
+      return { ok: false, code: `file_${kind}` };
+    }
     if (f.size > MAX_UPLOAD_BYTES) return { ok: false, code: "fileTooLarge" };
     if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return { ok: false, code: "fileType" };
     files.push({ kind, file: f });
@@ -77,7 +83,7 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
       inverterId: data.inverterId,
       batteryId: data.batteryId,
       extraPanels: data.extraPanels,
-      applySubsidy: data.applySubsidy,
+      applySubsidy: data.applySubsidy && data.rightStatus !== "none",
     });
   } catch (e) {
     if (e instanceof QuoteError) return { ok: false, code: "package" };
@@ -111,7 +117,13 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
       subsidy: quote.subsidy,
       customer_pays: quote.customerPays,
       // Site + satellite roof analysis travel with the quote for the survey team.
-      breakdown: { ...quote, site: data.site },
+      breakdown: {
+        ...quote,
+        site: data.site,
+        rightStatus: data.rightStatus,
+        // Sales follow-up: call and walk the customer through People Solar registration.
+        registrationHelp: data.rightStatus === "not_yet" && data.registrationHelp,
+      },
     })
     .select("id, quote_no")
     .single();
