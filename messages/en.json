@@ -32,7 +32,20 @@
     "systemTitle": "Designed as a system",
     "systemBody": "Panels, inverter, and installation work together — one team, one plan, from survey to handover.",
     "bottomCtaTitle": "Ready to order?",
-    "bottomCtaBody": "Tell us about your home or factory — we’ll follow up with a clear next step."
+    "bottomCtaBody": "Tell us about your home or factory — we’ll follow up with a clear next step.",
+    "heroEyebrow": "Government rooftop solar program",
+    "heroTitle2": "Power your home with the sun.",
+    "heroTitleAccent": "The state pays up to 75,000 THB",
+    "heroSubtitle2": "Check your price in one minute. Pick a system, see VAT and the subsidy line by line, and get your JDSOLAR quote right away.",
+    "ctaQuote": "Calculate & get a quote",
+    "ctaProjects": "See our work",
+    "step1Title": "Fill in your details",
+    "step1Body": "Phone, address and three photos",
+    "step2Title": "Choose your system",
+    "step2Body": "3, 5 or 10 kW, on-grid or hybrid",
+    "step3Title": "Get your quote",
+    "step3Body": "Instant price after the subsidy",
+    "earthCredit": "Earth imagery: NASA Visible Earth (Blue Marble)"
   },
   "Quote": {
     "title": "Order",

@@ -5,7 +5,7 @@
 
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { HeroYoutubeBackground } from "@/components/marketing/hero-youtube-background";
+import { EarthHero } from "@/components/marketing/earth-hero";
 import { TeslaButton } from "@/components/marketing/tesla-button";
 
 const IMG_SPLIT_A =
@@ -25,34 +25,23 @@ export function SolarLanding({ customerCount = 0 }: SolarLandingProps) {
 
   return (
     <>
-      <section className="relative min-h-[100dvh] w-full">
-        <HeroYoutubeBackground />
-        <div className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-between px-4 pt-28 pb-16 text-center sm:pt-32">
-          <div className="max-w-4xl pt-8 sm:pt-16">
-            <h1 className="text-[40px] font-medium leading-[1.05] tracking-[-0.02em] text-white sm:text-[52px] md:text-[60px]">
-              {t("heroTitle")}
-            </h1>
-            <p className="mx-auto mt-5 max-w-[34rem] text-[17px] font-normal leading-relaxed text-white/90 sm:text-[20px]">
-              {t("heroSubtitle")}
-            </p>
-            <p className="mt-5 text-[14px] font-medium tracking-wide text-white/70 sm:text-[15px]">
-              {customerCount > 0 ? (
-                <>{t("trustWithCount", { count: customerCount })}</>
-              ) : (
-                <>{t("trustEmpty")}</>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-            <TeslaButton href="/quote" variant="primary">
-              {t("ctaOrder")}
-            </TeslaButton>
-            <TeslaButton href="/projects" variant="outline">
-              {t("ctaLearn")}
-            </TeslaButton>
-          </div>
-        </div>
-      </section>
+      <EarthHero
+        labels={{
+          eyebrow: t("heroEyebrow"),
+          title: t("heroTitle2"),
+          titleAccent: t("heroTitleAccent"),
+          subtitle: t("heroSubtitle2"),
+          cta: t("ctaQuote"),
+          ctaSecondary: t("ctaProjects"),
+          trust: customerCount > 0 ? t("trustWithCount", { count: customerCount }) : t("trustEmpty"),
+          steps: [
+            { title: t("step1Title"), body: t("step1Body") },
+            { title: t("step2Title"), body: t("step2Body") },
+            { title: t("step3Title"), body: t("step3Body") },
+          ],
+          credit: t("earthCredit"),
+        }}
+      />
 
       <section className="bg-black px-6 py-24 sm:py-32">
         <div className="mx-auto max-w-[720px] text-center">
@@ -116,8 +105,8 @@ export function SolarLanding({ customerCount = 0 }: SolarLandingProps) {
         <h2 className="text-[24px] font-medium text-white sm:text-[32px]">{t("bottomCtaTitle")}</h2>
         <p className="mx-auto mt-3 max-w-lg text-[15px] text-[#a2a3a5]">{t("bottomCtaBody")}</p>
         <div className="mt-10 flex justify-center">
-          <TeslaButton href="/quote" variant="primary">
-            {t("ctaOrder")}
+          <TeslaButton href="/subsidy" variant="primary">
+            {t("ctaQuote")}
           </TeslaButton>
         </div>
       </section>
