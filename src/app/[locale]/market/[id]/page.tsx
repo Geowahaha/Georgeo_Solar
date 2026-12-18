@@ -1,3 +1,4 @@
+import { CustomerUpdates } from "@/components/staff/staff-inbox";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -148,6 +149,7 @@ export default async function JobPage({ params, searchParams }: Props) {
           </div>
 
           <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
+            {isOwner ? <CustomerUpdates db={db} leadId={id} /> : null}
             {isOwner ? (
               <div className={`${card} border-amber-400/40`}>
                 <h2 className="text-lg font-semibold">{t("market.ownerTitle")}</h2>

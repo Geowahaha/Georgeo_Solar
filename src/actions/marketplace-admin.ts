@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { isProvince } from "@/lib/marketplace/config";
 import { createLeadFromSubsidyQuote, getSessionUser, marketDb, routeLead } from "@/lib/marketplace/server";
+import { closeTasks, notify } from "@/lib/staff/core";
+import { staffEvent } from "@/lib/staff/run";
 
 async function admin() {
   const user = await getSessionUser();
@@ -23,7 +25,27 @@ export async function setInstallerStatusAction(fd: FormData): Promise<void> {
     update.verified_at = new Date().toISOString();
     update.verified_by = user.id;
   }
-  const { data } = await db.from("installers").update(update).eq("id", id).select("slug").single();
+  const { data } = await db.from("installers").update(update).eq("id", id).select("slug, email, business_name").single();
+  if (status !== "pending") {
+    await closeTasks(db, "approve_installer", id, user.id);
+    if (data && (status === "verified" || status === "rejected")) {
+      await notify(db, {
+        audience: "installer",
+        staff: "verify",
+        kind: `application_${status}`,
+        installerId: id,
+        title: status === "verified" ? "ร้านของคุณผ่านการตรวจสอบแล้ว" : "ใบสมัครยังไม่ผ่านการตรวจสอบ",
+        body:
+          status === "verified"
+            ? "หน้าร้านของคุณเปิดให้ลูกค้าเห็นแล้ว และเริ่มรับงานใกล้พื้นที่ได้ทันที ตั้งค่าหน้าร้านและรัศมีรับงานได้ที่เมนูหน้าร้าน"
+            : `เหตุผล: ${s(fd, "note") || "เอกสารหรือข้อมูลยังไม่ครบ"} แก้ไขแล้วติดต่อทีมงานเพื่อส่งตรวจใหม่ได้`,
+        link: status === "verified" ? "/partner/profile" : "/partner",
+        dedupeKey: `installer:${id}:${status}:${new Date().toISOString().slice(0, 10)}`,
+        email: data.email as string,
+      });
+    }
+  }
+  revalidatePath("/dashboard/staff");
   revalidatePath("/dashboard/installers");
   revalidatePath(`/dashboard/installers/${id}`);
   revalidatePath("/installers");
@@ -55,12 +77,14 @@ export async function setLeadProvinceAction(fd: FormData): Promise<void> {
   if (!isProvince(province)) return;
   await db.from("market_leads").update({ province }).eq("id", s(fd, "leadId"));
   await routeLead(db, s(fd, "leadId"));
+  staffEvent({ type: "offers.created", leadId: s(fd, "leadId") });
   revalidatePath("/dashboard/marketplace");
 }
 
 export async function autoRouteLeadAction(fd: FormData): Promise<void> {
   const { db } = await admin();
   await routeLead(db, s(fd, "leadId"));
+  staffEvent({ type: "offers.created", leadId: s(fd, "leadId") });
   revalidatePath("/dashboard/marketplace");
 }
 
@@ -69,6 +93,7 @@ export async function offerToInstallerAction(fd: FormData): Promise<void> {
   const installerId = s(fd, "installerId");
   if (!installerId) return;
   await routeLead(db, s(fd, "leadId"), installerId);
+  staffEvent({ type: "offers.created", leadId: s(fd, "leadId") });
   revalidatePath("/dashboard/marketplace");
 }
 
@@ -82,7 +107,18 @@ export async function setFeeStatusAction(fd: FormData): Promise<void> {
     s(fd, "kind") === "commission"
       ? { commission_status: status, commission_paid_at: paidAt }
       : { fee_status: status, fee_paid_at: paidAt };
-  await db.from("lead_offers").update(update).eq("id", s(fd, "offerId"));
+  const { data: offer } = await db.from("lead_offers").update(update).eq("id", s(fd, "offerId")).select("installer_id").maybeSingle();
+  if (offer && status !== "due") {
+    // Close the "confirm transfer" task once nothing reported is left unpaid for this installer.
+    const { count } = await db
+      .from("lead_offers")
+      .select("id", { count: "exact", head: true })
+      .eq("installer_id", offer.installer_id)
+      .not("payment_ref", "is", null)
+      .or("fee_status.eq.due,commission_status.eq.due");
+    if ((count ?? 0) === 0) await closeTasks(db, "confirm_payment", offer.installer_id as string);
+  }
+  revalidatePath("/dashboard/staff");
   revalidatePath("/dashboard/marketplace");
 }
 

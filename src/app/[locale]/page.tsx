@@ -1,10 +1,11 @@
 import { setRequestLocale } from "next-intl/server";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
-import { SolarLanding } from "@/components/marketing/solar-landing";
+import { PlatformLanding } from "@/components/marketing/platform-landing";
+import { RoofLocatorHero } from "@/components/marketing/roof-locator-hero";
 import { getPublicLeadCount } from "@/lib/leads/public-stats";
 
-/** Refresh customer count periodically (submissions update after revalidation). */
+/** Refresh the customer count and the live market strip periodically. */
 export const revalidate = 60;
 
 type Props = { params: Promise<{ locale: string }> };
@@ -18,7 +19,8 @@ export default async function HomePage({ params }: Props) {
     <div className="min-h-screen bg-black text-white">
       <MarketingHeader />
       <main>
-        <SolarLanding customerCount={customerCount} />
+        <RoofLocatorHero customerCount={customerCount} />
+        <PlatformLanding />
       </main>
       <MarketingFooter />
     </div>

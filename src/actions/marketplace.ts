@@ -1,5 +1,6 @@
 "use server";
 
+import { staffEvent } from "@/lib/staff/run";
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
@@ -206,6 +207,7 @@ export async function registerInstallerAction(_prev: ActionState | null, fd: For
       return { ok: false, code: "upload" };
     }
 
+    staffEvent({ type: "installer.applied", installerId: row.id });
     revalidatePath("/partner");
     revalidatePath("/dashboard/installers");
     return { ok: true, slug };
@@ -390,6 +392,7 @@ export async function declineOfferAction(fd: FormData): Promise<void> {
   if (!ctx || ctx.offer.status !== "offered") return;
   await ctx.db.from("lead_offers").update({ status: "declined" }).eq("id", ctx.offer.id);
   await routeLead(ctx.db, ctx.offer.lead_id).catch((e) => console.error("re-route:", e));
+  staffEvent({ type: "offers.created", leadId: ctx.offer.lead_id });
   revalidatePath("/partner");
 }
 
@@ -542,6 +545,7 @@ export async function requestQuoteAction(_prev: ActionState | null, fd: FormData
       .single();
     if (error || !lead) return { ok: false, code: "server" };
     await routeLead(db, lead.id, p.installerId);
+    staffEvent({ type: "lead.created", leadId: lead.id });
     return { ok: true };
   } catch (e) {
     console.error("requestQuoteAction:", e);
@@ -583,17 +587,22 @@ export async function submitReviewAction(_prev: ActionState | null, fd: FormData
     .maybeSingle();
   if (!offer) return { ok: false, code: "notFound" };
 
-  const { error } = await db.from("installer_reviews").insert({
-    installer_id: offer.installer_id,
-    offer_id: offer.id,
-    rating: p.rating,
-    rating_quality: p.quality,
-    rating_service: p.service,
-    rating_timeliness: p.timeliness,
-    reviewer_name: p.reviewerName,
-    body: p.body,
-  });
-  if (error) return { ok: false, code: error.code === "23505" ? "already" : "server" };
+  const { data: review, error } = await db
+    .from("installer_reviews")
+    .insert({
+      installer_id: offer.installer_id,
+      offer_id: offer.id,
+      rating: p.rating,
+      rating_quality: p.quality,
+      rating_service: p.service,
+      rating_timeliness: p.timeliness,
+      reviewer_name: p.reviewerName,
+      body: p.body,
+    })
+    .select("id")
+    .single();
+  if (error || !review) return { ok: false, code: error?.code === "23505" ? "already" : "server" };
+  staffEvent({ type: "review.posted", reviewId: review.id as string });
   const slug = (offer.installers as unknown as { slug: string } | null)?.slug;
   if (slug) revalidatePath(`/installers/${slug}`);
   revalidatePath("/installers");
@@ -641,13 +650,18 @@ export async function postJobCommentAction(_prev: ActionState | null, fd: FormDa
   const { count } = await countQ;
   if ((count ?? 0) >= 10) return { ok: false, code: "tooMany" };
 
-  const { error } = await actor.db.from("job_comments").insert({
-    lead_id: leadId,
-    installer_id: actor.owner ? null : actor.installer.id,
-    author_name: actor.owner ? (actor.lead.full_name.trim().split(/\s+/)[0] ?? "").slice(0, 40) : actor.installer.business_name,
-    body,
-  });
-  if (error) return { ok: false, code: "server" };
+  const { data: comment, error } = await actor.db
+    .from("job_comments")
+    .insert({
+      lead_id: leadId,
+      installer_id: actor.owner ? null : actor.installer.id,
+      author_name: actor.owner ? (actor.lead.full_name.trim().split(/\s+/)[0] ?? "").slice(0, 40) : actor.installer.business_name,
+      body,
+    })
+    .select("id")
+    .single();
+  if (error || !comment) return { ok: false, code: "server" };
+  staffEvent({ type: "comment.posted", commentId: comment.id as string });
   revalidatePath(`/market/${leadId}`);
   return { ok: true };
 }

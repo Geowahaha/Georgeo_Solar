@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { AcceptOfferButton } from "@/components/marketplace/partner-forms";
 import { PartnerNav } from "@/components/marketplace/partner-nav";
+import { StaffInbox } from "@/components/staff/staff-inbox";
 import { card, ghostBtn } from "@/components/marketplace/ui";
 import { declineOfferAction } from "@/actions/marketplace";
 import { maskName, provinceLabel } from "@/lib/marketplace/config";
@@ -17,6 +18,9 @@ type LeadLite = {
   budget_thb: number | null;
   source: string;
   message: string | null;
+  ai_grade: "hot" | "warm" | "cold" | null;
+  ai_summary: string | null;
+  ai_next_step: string | null;
 };
 type OfferWithLead = {
   id: string;
@@ -42,7 +46,7 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
   await expireStaleOffers(db, inst.id);
   const { data } = await db
     .from("lead_offers")
-    .select("id, status, offered_at, expires_at, fee_thb, fee_status, market_leads(full_name, province, size_kw, budget_thb, source, message)")
+    .select("id, status, offered_at, expires_at, fee_thb, fee_status, market_leads(full_name, province, size_kw, budget_thb, source, message, ai_grade, ai_summary, ai_next_step)")
     .eq("installer_id", inst.id)
     .order("offered_at", { ascending: false })
     .limit(200);
@@ -57,6 +61,7 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
   return (
     <>
       <PartnerNav installer={inst} active="home" />
+      <StaffInbox db={db} installerId={inst.id} />
       <div className="grid gap-4 sm:grid-cols-4">
         {[
           [t("stats.newLeads"), open.length],
@@ -98,6 +103,18 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
                     <dd>{l.budget_thb ? thb(l.budget_thb, locale) : "-"}</dd>
                   </div>
                 </dl>
+                {l.ai_grade && (
+                  <p className="mt-3 rounded-lg bg-white/[0.04] px-3 py-2 text-xs leading-relaxed text-neutral-300">
+                    <span
+                      className={`mr-2 rounded-full px-2 py-0.5 font-semibold ${
+                        l.ai_grade === "hot" ? "bg-rose-500/20 text-rose-200" : l.ai_grade === "warm" ? "bg-amber-400/20 text-amber-200" : "bg-white/10 text-neutral-300"
+                      }`}
+                    >
+                      {tm(`staff.grade.${l.ai_grade}`)}
+                    </span>
+                    {l.ai_summary}
+                  </p>
+                )}
                 {l.message ? <p className="mt-2 line-clamp-3 text-sm text-neutral-300">{l.message}</p> : null}
                 <p className="mt-2 text-xs text-neutral-500">
                   {dateTime(o.offered_at, locale)}

@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  // Wraps the OpenNext worker (.open-next/worker.js) and adds the cron handler for the AI staff.
+  "main": "worker-entry.mjs",
   // Must match the Worker created in the Cloudflare dashboard (Workers Builds).
   "name": "georgeo-solar",
   "compatibility_date": "2026-12-01",
@@ -32,6 +33,8 @@
     "binding": "IMAGES"
   },
   "observability": { "enabled": true },
+  // AI staff shift (follow-ups, collections, daily brief) every 30 minutes. Needs the CRON_SECRET secret.
+  "triggers": { "crons": ["*/30 * * * *"] },
   // Bindings for PR preview builds (`npx wrangler preview`). The ISR cache
   // bucket is shared with production: OpenNext keys entries by build id, so
   // previews never read or overwrite production cache entries.
@@ -53,5 +56,9 @@
   // Secret (set in the dashboard → Settings → Variables and Secrets):
   //   SUPABASE_SERVICE_ROLE_KEY   (optional: without Supabase, quotes are kept in R2)
   //   QUOTES_ADMIN_KEY            (team view at /subsidy/admin?key=…)
+  //   ANTHROPIC_API_KEY           (optional: switches the AI staff from rules to Claude)
+  //   CRON_SECRET                 (16+ random characters; lets the cron trigger run staff shifts)
+  //   RESEND_API_KEY + STAFF_EMAIL_FROM (optional: e-mail copies of installer notifications)
+  // Variable: STAFF_READ_DOCUMENTS=1 (optional: let the verification staff read uploaded certificates)
   // NEXT_PUBLIC_* values must be Build variables (they are baked in at build time).
 }

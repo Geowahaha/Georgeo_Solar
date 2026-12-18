@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MARKET, detectProvince, leadFeeFor } from "./config";
 import { type LatLng, haversineKm, nearestProvince, pointOf } from "./geo";
 import type { InstallerRow, MarketLeadRow } from "./types";
+import { staffEvent } from "@/lib/staff/run";
 
 export const DOCS_BUCKET = "installer-docs";
 export const PUBLIC_BUCKET = "installer-public";
@@ -318,8 +319,13 @@ export async function createLeadFromSubsidyQuote(
       .single();
     if (error) throw error;
     leadId = data.id as string;
+    const offers = await routeLead(db, leadId);
+    // AI staff: score the lead, tell the installers and the customer.
+    staffEvent({ type: "lead.created", leadId });
+    return { leadId, offers };
   }
   const offers = await routeLead(db, leadId);
+  if (offers > 0) staffEvent({ type: "offers.created", leadId });
   return { leadId, offers };
 }
 

@@ -119,3 +119,28 @@ Supabase variables the pages show "opening soon" and quotes keep using the R2 fa
    - Fees and commissions are collected at `/dashboard/marketplace` (installer reports a transfer, admin marks paid).
 5. Matching: an installer covers a job when they serve its province or the job is inside their service radius
    (distance from the shop pin, or the province centre when there is no pin). Nearest first, rating breaks ties.
+
+## AI staff (migration 005)
+
+Six staff members run the marketplace: concierge chat, lead desk, installer verification,
+moderation, collections and a daily brief. Control center: `/dashboard/staff` (admin only).
+
+1. Run `supabase/migrations/005_ai_staff.sql` after 003 and 004.
+2. Worker secrets and variables (Cloudflare dashboard, Settings, Variables and Secrets):
+
+| Name | Needed | What it does |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | optional | Switches the staff from rule-based mode to Claude (`claude-opus-5-5`; override with `STAFF_MODEL`). Without it every job still runs on rules and the chat answers from a small FAQ. |
+| `CRON_SECRET` | for the schedule | 16+ random characters. The cron trigger in `wrangler.jsonc` (every 30 minutes) calls `POST /api/staff/cron` with it. Without it, shifts run only from "run now" in the control center. |
+| `STAFF_READ_DOCUMENTS=1` | optional | Lets the verification staff read uploaded company certificates and engineer licences. Off by default because it sends those documents to the AI provider. ID cards are never sent. |
+| `RESEND_API_KEY`, `STAFF_EMAIL_FROM` | optional | E-mail copies of installer notifications through Resend. Without them notifications appear in the partner portal only. |
+
+What the staff may do on their own: score and route leads, notify installers and customers,
+remind about overdue fees, hide comments that break the rules, write the brief.
+What always waits for a person in the inbox: approving or rejecting an installer, confirming a
+transfer, anything about a review (reviews are flagged, never hidden automatically).
+
+Customer names, phone numbers and addresses are not sent to the AI provider. The model sees
+province, system size, package price, roof details and the customer's free-text message.
+
+The Worker entry is `worker-entry.mjs` (wraps `.open-next/worker.js` and adds the cron handler).

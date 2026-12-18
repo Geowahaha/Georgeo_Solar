@@ -1,3 +1,4 @@
+import type { VerifyReview } from "@/lib/staff/jobs/verify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
@@ -19,6 +20,7 @@ export default async function AdminInstallerPage({ params }: { params: Promise<{
   const { data } = await db.from("installers").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const i = data as InstallerRow;
+  const review = (data as { ai_review?: VerifyReview | null }).ai_review ?? null;
 
   const [{ data: docs }, { data: reviews }, { data: offers }, balance] = await Promise.all([
     db.from("installer_documents").select("id, kind, storage_path, created_at").eq("installer_id", id),
@@ -61,6 +63,37 @@ export default async function AdminInstallerPage({ params }: { params: Promise<{
         </Link>
       </div>
       {i.status_note ? <p className="text-sm text-amber-300">Note: {i.status_note}</p> : null}
+      {review ? (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">Pre-check by the verification staff</h2>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                review.recommendation === "approve"
+                  ? "bg-emerald-400/15 text-emerald-300"
+                  : review.recommendation === "reject"
+                    ? "bg-rose-500/15 text-rose-300"
+                    : "bg-amber-400/15 text-amber-300"
+              }`}
+            >
+              {review.recommendation}
+            </span>
+            <span className="text-xs text-slate-500">
+              {review.mode === "ai" ? "AI" : "rules"} · {review.documentsRead ? "documents read" : "documents not read"}
+            </span>
+          </div>
+          <p className="mt-2 text-sm text-slate-300">{review.summary}</p>
+          <ul className="mt-3 grid gap-1.5 text-sm sm:grid-cols-2">
+            {review.checks.map((c) => (
+              <li key={c.key} className="flex items-start gap-2">
+                <span className={c.ok ? "text-emerald-400" : "text-rose-400"}>{c.ok ? "✓" : "✗"}</span>
+                <span className="text-slate-300">{c.note}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-slate-500">A recommendation only. Open the documents below and decide yourself.</p>
+        </section>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
