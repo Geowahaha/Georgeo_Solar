@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus } from "lucide-react";
+import { CheckCircle2, ImagePlus, Loader2, Sun, Zap, BatteryCharging, Plus, Minus, MapPin } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import {
   BATTERIES,
@@ -25,6 +25,7 @@ import { computeQuote, maxExtraPanels } from "@/lib/subsidy/calc";
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, UPLOAD_KINDS, type UploadKind } from "@/lib/subsidy/schema";
 import { createSubsidyQuoteAction, type SubsidyQuoteState } from "@/actions/subsidy-quote";
 import { cn } from "@/lib/utils";
+import { RoofPinMap, type SiteInfo } from "./roof-pin-map";
 import { formatThb } from "./format";
 
 const inputClass =
@@ -53,7 +54,15 @@ function Field({ label, children, hint }: { label: string; children: React.React
   );
 }
 
-export function SubsidyQuoteBuilder() {
+export type InitialLocation = { lat: number; lng: number; address: string | null };
+
+/** Bangkok, Nonthaburi and Samut Prakan are served by MEA; the rest of Thailand by PEA. */
+function guessUtility(address: string | null): Utility {
+  if (!address) return "MEA";
+  return /กรุงเทพ|นนทบุรี|สมุทรปราการ|bangkok|nonthaburi|samut prakan/i.test(address) ? "MEA" : "PEA";
+}
+
+export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: InitialLocation | null } = {}) {
   const t = useTranslations("Subsidy");
   const locale = useLocale();
   const thb = (n: number, d = 0) => `${formatThb(n, locale, d)} ${t("currency")}`;
@@ -64,7 +73,9 @@ export function SubsidyQuoteBuilder() {
     null as SubsidyQuoteState | null,
   );
 
-  const [utility, setUtility] = useState<Utility>("MEA");
+  const [utility, setUtility] = useState<Utility>(() =>
+    initialLocation ? guessUtility(initialLocation.address) : "MEA",
+  );
   const [sizeKw, setSizeKw] = useState<SystemSizeKw>(3);
   const [budget, setBudget] = useState<BudgetRangeId>("all");
   const [inverterId, setInverterId] = useState<string>(invertersForSize(3)[0].id);
@@ -74,6 +85,7 @@ export function SubsidyQuoteBuilder() {
   const [consent, setConsent] = useState(false);
   const [previews, setPreviews] = useState<Partial<Record<UploadKind, string>>>({});
   const [clientError, setClientError] = useState<string | null>(null);
+  const [site, setSite] = useState<SiteInfo | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const size = getSize(sizeKw)!;
@@ -160,6 +172,7 @@ export function SubsidyQuoteBuilder() {
       if (f.size > MAX_UPLOAD_BYTES) return "fileTooLarge";
       if (!ALLOWED_UPLOAD_TYPES.includes(f.type)) return "fileType";
     }
+    if (!site) return "mapLink";
     if (!consent) return "consent";
     return null;
   };
@@ -253,7 +266,14 @@ export function SubsidyQuoteBuilder() {
             </div>
             <div className="sm:col-span-2">
               <Field label={t("address")}>
-                <textarea name="address" required rows={2} autoComplete="street-address" className={inputClass} />
+                <textarea
+                  name="address"
+                  required
+                  rows={2}
+                  autoComplete="street-address"
+                  defaultValue={initialLocation?.address ?? undefined}
+                  className={inputClass}
+                />
               </Field>
             </div>
             <div className="sm:col-span-2">
@@ -278,9 +298,19 @@ export function SubsidyQuoteBuilder() {
               </div>
             </div>
             <div className="sm:col-span-2">
-              <Field label={t("mapLink")} hint={t("mapLinkHint")}>
-                <input name="mapLink" type="url" required placeholder="https://maps.app.goo.gl/…" className={inputClass} />
-              </Field>
+              <p className="mb-1 text-sm font-medium text-neutral-200">
+                {t("siteLabel")} <span className="text-amber-400">*</span>
+              </p>
+              {initialLocation ? (
+                <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {t("locationPinned")}
+                </p>
+              ) : null}
+              <RoofPinMap
+                initial={initialLocation ? { lat: initialLocation.lat, lng: initialLocation.lng } : null}
+                onChange={setSite}
+              />
             </div>
           </div>
 
@@ -339,10 +369,18 @@ export function SubsidyQuoteBuilder() {
                   {s.subsidyEligible ? (
                     <p className="mt-2 text-[11px] font-semibold text-emerald-400">{t("sizeEligible")}</p>
                   ) : null}
+                  {site?.panelsFit != null && s.basePanels <= site.panelsFit ? (
+                    <p className="mt-1 text-[11px] font-semibold text-amber-300">{t("sizeRecommended")}</p>
+                  ) : null}
                 </button>
               );
             })}
           </div>
+          {site?.panelsFit != null && site.panelsFit < (SYSTEM_SIZES.find((x) => x.kw === sizeKw)?.basePanels ?? 0) ? (
+            <p className="mt-3 rounded-lg bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+              {t("sizeTooBig", { n: site.panelsFit })}
+            </p>
+          ) : null}
           <p className="mt-6 mb-2 text-sm font-medium text-neutral-200">{t("budgetLabel")}</p>
           <div className="flex flex-wrap gap-2">
             {BUDGET_RANGES.map((r) => (
@@ -521,21 +559,26 @@ export function SubsidyQuoteBuilder() {
                 <p className="text-xs text-neutral-300">{t("youPay")}</p>
                 <p className="text-3xl font-bold text-amber-300">{thb(quote.customerPays)}</p>
               </div>
-              <div className="rounded-xl border border-white/10 p-3 text-xs text-neutral-300">
-                <p className="font-semibold text-white">{t("savingsTitle")}</p>
-                <p className="mt-1">
-                  {t("savingsYear", {
-                    kwh: formatThb(quote.estAnnualKwh, locale),
-                    thb: thb(quote.estAnnualSavingsThb),
-                  })}
-                </p>
-                <p>
-                  {quote.paybackYears > 0 ? t("payback", { years: quote.paybackYears }) : t("paybackFree")}
-                </p>
-                <p className="mt-1 text-neutral-500">
-                  {t("savingsNote", { yield: formatThb(YIELD_KWH_PER_KWP_YEAR, locale), tariff: TARIFF_THB_PER_KWH })}
-                </p>
-              </div>
+              {(() => {
+                // Use the satellite sunlight for this roof when we have it.
+                const yieldKwh = site?.yieldKwhPerKwp ?? YIELD_KWH_PER_KWP_YEAR;
+                const kwh = Math.round(quote.dcKwp * yieldKwh);
+                const savings = Math.round(kwh * TARIFF_THB_PER_KWH);
+                const payback = savings > 0 && quote.customerPays > 0 ? Math.round((quote.customerPays / savings) * 10) / 10 : 0;
+                return (
+                  <div className="rounded-xl border border-white/10 p-3 text-xs text-neutral-300">
+                    <p className="font-semibold text-white">{t("savingsTitle")}</p>
+                    <p className="mt-1">{t("savingsYear", { kwh: formatThb(kwh, locale), thb: thb(savings) })}</p>
+                    <p>{payback > 0 ? t("payback", { years: payback }) : t("paybackFree")}</p>
+                    <p className="mt-1 text-neutral-500">
+                      {t(site ? "savingsNoteSite" : "savingsNote", {
+                        yield: formatThb(yieldKwh, locale),
+                        tariff: TARIFF_THB_PER_KWH,
+                      })}
+                    </p>
+                  </div>
+                );
+              })()}
               <label className="flex items-start gap-2 text-xs text-neutral-300">
                 <input
                   type="checkbox"

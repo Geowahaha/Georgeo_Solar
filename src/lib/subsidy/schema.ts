@@ -8,6 +8,20 @@ export type UploadKind = (typeof UPLOAD_KINDS)[number];
 
 const sizeValues = SYSTEM_SIZES.map((s) => s.kw);
 
+const siteSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  zoom: z.number().min(0).max(22),
+  roofAreaM2: z.number().min(0).max(100_000).nullable(),
+  roofSource: z.enum(["satellite", "drawn"]).nullable(),
+  roofType: z.enum(["flat", "shed", "gable", "hip", "complex"]).nullable(),
+  facingDeg: z.number().min(0).max(360).nullable(),
+  pitchDeg: z.number().min(0).max(90).nullable(),
+  yieldKwhPerKwp: z.number().min(0).max(3000),
+  panelsFit: z.number().int().min(0).max(100_000).nullable(),
+  recommendedKw: z.number().nullable(),
+});
+
 export const subsidyQuoteSchema = z.object({
   phone: z
     .string()
@@ -32,6 +46,19 @@ export const subsidyQuoteSchema = z.object({
     .transform((v) => (v ? v : null)),
   extraPanels: z.coerce.number().int().min(0),
   applySubsidy: z.coerce.boolean(),
+  /** Roof pin + satellite roof analysis from the map picker (JSON). */
+  site: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return null;
+      try {
+        return siteSchema.parse(JSON.parse(v));
+      } catch {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "mapLink" });
+        return z.NEVER;
+      }
+    }),
   consent: z.literal(true, { errorMap: () => ({ message: "consent" }) }),
 });
 

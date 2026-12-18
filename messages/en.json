@@ -32,7 +32,8 @@
     "systemTitle": "Designed as a system",
     "systemBody": "Panels, inverter, and installation work together — one team, one plan, from survey to handover.",
     "bottomCtaTitle": "Ready to order?",
-    "bottomCtaBody": "Tell us about your home or factory — we’ll follow up with a clear next step."
+    "bottomCtaBody": "Tell us about your home or factory — we’ll follow up with a clear next step.",
+    "ctaQuote": "Calculate & get a quote"
   },
   "Quote": {
     "title": "Order",
@@ -141,8 +142,6 @@
     "utility": "Electricity provider",
     "utilityMEA": "MEA (Bangkok, Nonthaburi, Samut Prakan)",
     "utilityPEA": "PEA (other provinces)",
-    "mapLink": "Google Maps link to the house",
-    "mapLinkHint": "Open Google Maps, drop a pin on your house, tap Share and paste the link.",
     "uploadHouse": "Photo of the front of the house",
     "uploadBill": "Electricity bill (clear photo)",
     "uploadSubsidy": "Screenshot of your subsidy approval",
@@ -204,7 +203,7 @@
       "email": "Enter a valid email",
       "address": "Enter the full installation address",
       "utility": "Choose MEA or PEA",
-      "mapLink": "Paste a Google Maps link starting with https://",
+      "mapLink": "Please pin your house on the map",
       "size": "Choose a system size",
       "inverter": "Choose an inverter",
       "package": "That package combination isn't available. Please choose again.",
@@ -228,6 +227,98 @@
     "validity": "This quote is valid for 30 days. Final price is confirmed after a site survey.",
     "currency": "THB",
     "panelsAdd": "Add a panel",
-    "panelsRemove": "Remove a panel"
+    "panelsRemove": "Remove a panel",
+    "locationPinned": "Your roof location is pinned from the home page. Please check the address.",
+    "siteLabel": "House & roof location",
+    "sizeRecommended": "Fits your roof",
+    "sizeTooBig": "Our analysis fits about {n} panels on your roof. This size may need more space; we'll confirm at the survey.",
+    "savingsNoteSite": "Based on sunlight at your pinned roof, {yield} kWh per kWp per year, at {tariff} THB per kWh. Actual results depend on your roof and usage."
+  },
+  "Locator": {
+    "mapLabel": "Satellite map to pin your roof",
+    "eyebrow": "People's Solar · Government pays {amount} THB",
+    "title": "See your roof from space, and what solar costs you",
+    "subtitle": "One tap and we zoom from Earth down to your roof, with your price after the subsidy.",
+    "useLocation": "Use my current location",
+    "locating": "Finding your location…",
+    "searchPlaceholder": "Or search an address / village / road",
+    "tapHint": "Or tap the map to drop a pin yourself",
+    "trust": "{count} customers have requested a quote",
+    "foundTitle": "Is this your roof?",
+    "dragHint": "Drag the pin onto your roof",
+    "dragHintAccuracy": "Accurate to about ±{m} m · drag the pin onto your roof",
+    "estSystem": "Starter system",
+    "estSavings": "Saves / year",
+    "estPay": "You pay",
+    "estNote": "3 kW package {total} THB incl. VAT, minus {subsidy} THB subsidy · estimate",
+    "cta": "Calculate & get a quote for this roof",
+    "relocate": "Locate again",
+    "startOver": "Start over",
+    "error": {
+      "denied": "Location permission is blocked. Allow it in your browser, or search an address / tap the map.",
+      "unavailable": "Couldn't get your location. Try again, or search an address / tap the map.",
+      "unsupported": "Location isn't available on this device. Search an address or tap the map instead."
+    }
+  },
+  "RoofMap": {
+    "useLocation": "Use my current location",
+    "locating": "Finding your location…",
+    "searchPlaceholder": "Or search an address / village / road",
+    "tip": "For accuracy, zoom in until you can clearly see your roof and put the pin in the middle of it. We analyse the roof from satellite imagery to size your installation more precisely.",
+    "tapToPin": "Tap the map to pin your house",
+    "zoomOk": "Good zoom, roof visible",
+    "zoomMore": "Zoom in more to see the roof",
+    "zoomToRoof": "Zoom to roof",
+    "accuracy": "GPS accurate to ±{m} m · drag the pin onto your roof",
+    "drawHelp": "Tap each corner of your roof",
+    "drawPoints": "{n} points",
+    "m2": "m²",
+    "undo": "Undo",
+    "cancel": "Cancel",
+    "done": "Done",
+    "analysisTitle": "Roof analysis from satellite imagery",
+    "roofArea": "Roof area",
+    "drawToMeasure": "Draw roof to measure",
+    "source": {
+      "satellite": "Detected from satellite imagery",
+      "drawn": "From the outline you drew"
+    },
+    "roofType": "Roof type",
+    "type": {
+      "flat": "Flat / deck",
+      "shed": "Shed (single slope)",
+      "gable": "Gable",
+      "hip": "Hip",
+      "complex": "Multi-level"
+    },
+    "surveyConfirms": "Confirmed at survey",
+    "facing": "Best roof face",
+    "facingSub": "Direction · tilt",
+    "dir": {
+      "N": "North",
+      "NE": "North-east",
+      "E": "East",
+      "SE": "South-east",
+      "S": "South",
+      "SW": "South-west",
+      "W": "West",
+      "NW": "North-west"
+    },
+    "sun": "Sunlight here",
+    "yieldUnit": "kWh/kWp/yr",
+    "sunSourcePvgis": "Satellite solar irradiance (PVGIS)",
+    "sunSourceAvg": "Thailand average",
+    "panelsFit": "Panels that fit",
+    "panelsValue": "{n} panels (≈ {kwp} kWp)",
+    "recommended": "Roof supports up to",
+    "tooSmall": "Roof smaller than 3 kW",
+    "draw": "Measure your roof yourself (tap its corners) for accuracy",
+    "redraw": "Redraw roof outline",
+    "disclaimer": "Estimates from satellite imagery. JDSOLAR confirms size, direction and roof structure at the on-site survey.",
+    "error": {
+      "denied": "Location permission is blocked. Allow it, or search an address / tap the map.",
+      "unavailable": "Couldn't get your location. Try again, or search an address / tap the map.",
+      "unsupported": "Location isn't available on this device. Search an address or tap the map instead."
+    }
   }
 }

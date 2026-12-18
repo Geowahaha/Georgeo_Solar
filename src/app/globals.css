@@ -17,3 +17,56 @@ body {
   color: var(--foreground);
   min-height: 100vh;
 }
+
+/* ---- Home hero: NASA Earth → roof locator ---- */
+.roof-map.leaflet-container {
+  background: #000;
+  font-family: inherit;
+}
+.roof-map.leaflet-container .leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 9px;
+}
+.roof-map.leaflet-container .leaflet-control-attribution a { color: rgba(255, 255, 255, 0.7); }
+.roof-map .leaflet-top.leaflet-right { margin-top: 72px; }
+.roof-map.leaflet-container .leaflet-bar a {
+  background: rgba(10, 10, 10, 0.8);
+  color: #fff;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+.roof-pin { position: relative; }
+.roof-pin__dot {
+  position: absolute;
+  inset: 7px;
+  border-radius: 9999px;
+  background: #fbbf24;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+.roof-pin__pulse {
+  position: absolute;
+  inset: -10px;
+  border-radius: 9999px;
+  border: 2px solid rgba(251, 191, 36, 0.9);
+  animation: roof-pulse 1.8s ease-out infinite;
+}
+@keyframes roof-pulse {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(1.6); opacity: 0; }
+}
+.locate-btn { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55), 0 10px 40px rgba(251, 191, 36, 0.35); animation: locate-glow 2.4s ease-out infinite; }
+.locate-btn:disabled { animation: none; }
+@keyframes locate-glow {
+  0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55), 0 10px 40px rgba(251, 191, 36, 0.35); }
+  70% { box-shadow: 0 0 0 16px rgba(251, 191, 36, 0), 0 10px 40px rgba(251, 191, 36, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0), 0 10px 40px rgba(251, 191, 36, 0.35); }
+}
+.roof-card { animation: roof-card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes roof-card-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roof-pin__pulse, .locate-btn, .roof-card { animation: none; }
+}

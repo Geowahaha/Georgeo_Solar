@@ -3,13 +3,26 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { BadgeCheck } from "lucide-react";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
-import { SubsidyQuoteBuilder } from "@/components/subsidy/subsidy-quote-builder";
+import { SubsidyQuoteBuilder, type InitialLocation } from "@/components/subsidy/subsidy-quote-builder";
 import { COMPANY } from "@/lib/subsidy/catalog";
 import { getSubsidyQuoteCount } from "@/lib/subsidy/stats";
 
-type Props = { params: Promise<{ locale: string }> };
+type Props = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export const revalidate = 60;
+/** Location handed over from the home page roof locator (?lat=&lng=&addr=). */
+function parseLocation(sp: Record<string, string | string[] | undefined>): InitialLocation | null {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const lat = Number.parseFloat(one(sp.lat) ?? "");
+  const lng = Number.parseFloat(one(sp.lng) ?? "");
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  const addr = one(sp.addr)?.trim().slice(0, 300) || null;
+  return { lat, lng, address: addr };
+}
+
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -18,8 +31,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: t("metaTitle"), description: t("metaDescription") };
 }
 
-export default async function SubsidyPage({ params }: Props) {
+export default async function SubsidyPage({ params, searchParams }: Props) {
   const { locale } = await params;
+  const initialLocation = parseLocation(await searchParams);
   setRequestLocale(locale);
   const t = await getTranslations("Subsidy");
   const count = await getSubsidyQuoteCount();
@@ -65,7 +79,7 @@ export default async function SubsidyPage({ params }: Props) {
           </div>
         </section>
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <SubsidyQuoteBuilder key={locale} />
+          <SubsidyQuoteBuilder key={locale} initialLocation={initialLocation} />
         </div>
       </main>
       <MarketingFooter />

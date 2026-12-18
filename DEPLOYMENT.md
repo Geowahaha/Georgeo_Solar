@@ -36,6 +36,8 @@ Find `YOUR_AUTH_USER_UUID` in **Authentication → Users**.
 | `NEXT_PUBLIC_SITE_URL` | `https://your-app.vercel.app` |
 | `N8N_WEBHOOK_URL` | Optional; POST JSON on new lead |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional; map picker + dashboard map |
+| `GOOGLE_SOLAR_API_KEY` | Optional secret; enables Google Solar API roof detection (area, roof planes, facing, tilt) in the quote form. Without it the form uses PVGIS sunlight + the roof outline the customer draws. |
+| `NEXT_PUBLIC_SATELLITE_TILE_URL` | Optional; satellite tile URL template (defaults to Esri World Imagery). Use a keyed provider for heavy commercial traffic. |
 
 4. Deploy. Update Supabase **Site URL** and **Redirect URLs** to match the production domain.
 
@@ -91,4 +93,4 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npm run deploy                # needs NEXT_PUBLIC_* in .env or the shell
 ```
 
-`npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
+`npm run build` builds the OpenNext Worker automatically inside Cloudflare Workers Builds (`WORKERS_CI=1`), so preview builds that use the default `npm run build` + `npx wrangler preview` also work. `npm run preview` runs the production Worker locally (open it at `http://localhost:8787`; server actions reject `127.0.0.1` because of the origin check).
