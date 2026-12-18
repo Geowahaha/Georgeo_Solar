@@ -87,6 +87,27 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
   const [previews, setPreviews] = useState<Partial<Record<UploadKind, string>>>({});
   const [clientError, setClientError] = useState<string | null>(null);
   const [site, setSite] = useState<SiteInfo | null>(null);
+  const [address, setAddress] = useState(initialLocation?.address ?? "");
+  /** Once the customer edits the address we never overwrite it from the map. */
+  const addressTouched = useRef(Boolean(initialLocation?.address));
+  const lastGeocoded = useRef<string | null>(null);
+
+  // The map comes first: when the pin moves, fill the address and guess MEA/PEA for them.
+  function onSiteChange(next: SiteInfo | null) {
+    setSite(next);
+    if (!next || addressTouched.current) return;
+    const key = `${next.lat.toFixed(5)},${next.lng.toFixed(5)}`;
+    if (key === lastGeocoded.current) return;
+    lastGeocoded.current = key;
+    fetch(`/api/geocode?reverse=1&lat=${next.lat}&lng=${next.lng}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { label?: string | null } | null) => {
+        if (!d?.label || addressTouched.current || lastGeocoded.current !== key) return;
+        setAddress(d.label);
+        setUtility(guessUtility(d.label));
+      })
+      .catch(() => {});
+  }
   const formRef = useRef<HTMLFormElement>(null);
 
   const size = getSize(sizeKw)!;
@@ -253,6 +274,21 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
         {/* Step 1 */}
         <section className="rounded-2xl border border-white/10 bg-neutral-900/60 p-5 sm:p-7">
           <StepHeading n={1} title={t("step1")} />
+          <div className="mb-6">
+              <p className="mb-1 text-sm font-medium text-neutral-200">
+                {t("siteLabel")} <span className="text-amber-400">*</span>
+              </p>
+              {initialLocation ? (
+                <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {t("locationPinned")}
+                </p>
+              ) : null}
+              <RoofPinMap
+                initial={initialLocation ? { lat: initialLocation.lat, lng: initialLocation.lng } : null}
+                onChange={onSiteChange}
+              />
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("phone")}>
               <input name="phone" type="tel" inputMode="tel" required autoComplete="tel" placeholder={t("phonePlaceholder")} className={inputClass} />
@@ -272,7 +308,11 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                   required
                   rows={2}
                   autoComplete="street-address"
-                  defaultValue={initialLocation?.address ?? undefined}
+                  value={address}
+                  onChange={(e) => {
+                    addressTouched.current = true;
+                    setAddress(e.target.value);
+                  }}
                   className={inputClass}
                 />
               </Field>
@@ -297,21 +337,6 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="sm:col-span-2">
-              <p className="mb-1 text-sm font-medium text-neutral-200">
-                {t("siteLabel")} <span className="text-amber-400">*</span>
-              </p>
-              {initialLocation ? (
-                <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {t("locationPinned")}
-                </p>
-              ) : null}
-              <RoofPinMap
-                initial={initialLocation ? { lat: initialLocation.lat, lng: initialLocation.lng } : null}
-                onChange={setSite}
-              />
             </div>
           </div>
 
