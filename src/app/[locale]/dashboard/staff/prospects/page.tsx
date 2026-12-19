@@ -4,7 +4,7 @@ import { CopyText } from "@/components/staff/copy-text";
 import { StaffAvatar } from "@/components/staff/staff-avatar";
 import { Link } from "@/i18n/navigation";
 import { marketDb } from "@/lib/marketplace/server";
-import { aiEnabled } from "@/lib/staff/claude";
+import { aiEnabled } from "@/lib/staff/ai";
 import { PROSPECT_KINDS, type ProspectKind, scoutAreas } from "@/lib/staff/jobs/scout";
 import { STAFF } from "@/lib/staff/roster";
 
@@ -109,7 +109,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
 
       {!ai && (
         <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200">
-          ยังออกหาไม่ได้ เพราะการค้นเว็บต้องใช้ AI ให้ตั้ง ANTHROPIC_API_KEY ใน Cloudflare ก่อน
+          ยังออกหาไม่ได้ เพราะการค้นเว็บต้องใช้ AI ให้ตั้ง ANTHROPIC_API_KEY หรือ OPENAI_API_KEY ใน Cloudflare ก่อน
         </p>
       )}
       {error && (

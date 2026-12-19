@@ -4,7 +4,7 @@ import { resolveTaskAction, runShiftAction, toggleStaffAction } from "@/actions/
 import { StaffAvatar } from "@/components/staff/staff-avatar";
 import { Link } from "@/i18n/navigation";
 import { marketDb } from "@/lib/marketplace/server";
-import { aiEnabled, STAFF_MODEL } from "@/lib/staff/claude";
+import { aiEnabled, aiProvider, staffModel } from "@/lib/staff/ai";
 import { daysAgo } from "@/lib/staff/core";
 import { latestBrief } from "@/lib/staff/jobs/manager";
 import { STAFF, STAFF_IDS, type StaffId } from "@/lib/staff/roster";
@@ -90,7 +90,7 @@ export default async function StaffControlCenter() {
   const ai = aiEnabled();
   const m = brief?.metrics;
   const setup = [
-    { ok: ai, label: "ANTHROPIC_API_KEY", note: ai ? `โหมด AI เปิดอยู่ (${STAFF_MODEL})` : "ยังไม่ตั้ง ทีมงานทำงานด้วยกฎอัตโนมัติ ยังไม่ใช้ AI คิด" },
+    { ok: ai, label: aiProvider() === "openai" ? "OPENAI_API_KEY" : aiProvider() === "anthropic" ? "ANTHROPIC_API_KEY" : "ANTHROPIC_API_KEY หรือ OPENAI_API_KEY", note: ai ? `โหมด AI เปิดอยู่ (${aiProvider() === "openai" ? "OpenAI" : "Claude"} ${staffModel()})` : "ยังไม่ตั้ง ทีมงานทำงานด้วยกฎอัตโนมัติ ยังไม่ใช้ AI คิด" },
     { ok: Boolean(process.env.CRON_SECRET), label: "CRON_SECRET", note: process.env.CRON_SECRET ? "ตั้งเวลาทำงานอัตโนมัติได้" : "ยังไม่ตั้ง งานตามรอบจะทำเมื่อกด “ทำงานตอนนี้” เท่านั้น" },
     { ok: process.env.STAFF_READ_DOCUMENTS === "1", label: "STAFF_READ_DOCUMENTS", note: process.env.STAFF_READ_DOCUMENTS === "1" ? "คุณตรวจอ่านหนังสือรับรองและใบ กว. ได้" : "ปิดอยู่ คุณตรวจจะตรวจเฉพาะข้อมูลที่กรอก ไม่อ่านรูปเอกสาร" },
     { ok: Boolean(process.env.RESEND_API_KEY && process.env.STAFF_EMAIL_FROM), label: "RESEND_API_KEY", note: process.env.RESEND_API_KEY ? "ส่งอีเมลแจ้งเตือนช่างได้" : "ยังไม่ตั้ง การแจ้งเตือนแสดงในระบบอย่างเดียว" },

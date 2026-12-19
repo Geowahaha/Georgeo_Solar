@@ -3,16 +3,12 @@ import { betaZodOutputFormat as zodOutputFormat } from "@anthropic-ai/sdk/helper
 import type * as z from "zod/v4";
 
 /**
- * Claude access for the AI staff. Set ANTHROPIC_API_KEY (a Worker secret) to switch the
- * staff from rule-based mode to AI mode. Without a key every job still runs on rules.
+ * Claude access for the AI staff. ai.ts chooses between this and openai.ts by which key is set;
+ * callers import from ai.ts, not from here.
  */
 export const STAFF_MODEL = process.env.STAFF_MODEL || "claude-opus-5-5";
 /** Lets a refused request continue on a fallback model inside the same call. */
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-
-export function aiEnabled(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
-}
 
 let client: Anthropic | null = null;
 export function claude(): Anthropic {
@@ -42,7 +38,6 @@ export async function askStructured<S extends z.ZodType>(opts: {
   effort?: "low" | "medium" | "high";
   maxTokens?: number;
 }): Promise<Structured<z.infer<S>> | null> {
-  if (!aiEnabled()) return null;
   try {
     const message = await claude().beta.messages.parse({
       model: STAFF_MODEL,
@@ -82,7 +77,6 @@ export async function researchWithSearch<S extends z.ZodType>(opts: {
   maxSearches?: number;
   effort?: "low" | "medium" | "high";
 }): Promise<Structured<z.infer<S>> | null> {
-  if (!aiEnabled()) return null;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.content }];
   const usage: Usage = { input: 0, output: 0 };
   try {

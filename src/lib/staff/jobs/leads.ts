@@ -3,7 +3,7 @@ import * as z from "zod/v4";
 import { MARKET, provinceLabel } from "@/lib/marketplace/config";
 import { expireStaleOffers, routeLead } from "@/lib/marketplace/server";
 import type { MarketLeadRow } from "@/lib/marketplace/types";
-import { askStructured } from "../claude";
+import { askStructured } from "../ai";
 import { daysAgo, hoursAgo, logRun, notify, openTask } from "../core";
 
 /** Lead desk: qualify new customers, make sure installers hear about them, chase until a job moves. */

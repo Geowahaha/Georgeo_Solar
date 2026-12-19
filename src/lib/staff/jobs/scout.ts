@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
 import { scrubContacts } from "@/lib/marketplace/config";
-import { aiEnabled, researchWithSearch } from "../claude";
+import { aiEnabled, researchWithSearch } from "../ai";
 import { hoursAgo, logRun, openTask } from "../core";
 
 /**
@@ -191,7 +191,7 @@ export async function scout(db: SupabaseClient, force = false): Promise<ScoutRes
         staff: "scout",
         job: "prospect",
         status: "error",
-        summary: "ยังออกหาลีดไม่ได้ ต้องตั้ง ANTHROPIC_API_KEY ก่อน เพราะการค้นเว็บต้องใช้ AI",
+        summary: "ยังออกหาลีดไม่ได้ ต้องตั้ง ANTHROPIC_API_KEY หรือ OPENAI_API_KEY ก่อน เพราะการค้นเว็บต้องใช้ AI",
       });
     }
     return null;

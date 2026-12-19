@@ -5,7 +5,7 @@ import { REQUIRED_DOC_KINDS } from "@/lib/marketplace/config";
 import { DOCS_BUCKET } from "@/lib/marketplace/server";
 import type { InstallerRow } from "@/lib/marketplace/types";
 import { UTILITIES, UTILITY_RECHECK_DAYS } from "@/lib/marketplace/utility";
-import { askStructured } from "../claude";
+import { askStructured } from "../ai";
 import { logRun, openTask } from "../core";
 
 /**

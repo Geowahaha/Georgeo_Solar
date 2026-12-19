@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { marketDb } from "@/lib/marketplace/server";
-import { aiEnabled, claude, describeClaudeError, FALLBACK_BETA, STAFF_MODEL } from "@/lib/staff/claude";
+import { aiEnabled, chatStream, describeAiError } from "@/lib/staff/ai";
 import { conciergeSystem, faqAnswer } from "@/lib/staff/knowledge";
 
 /**
@@ -86,29 +86,18 @@ export async function POST(req: Request) {
     return text(answer);
   }
 
-  const stream = claude().beta.messages.stream({
-    model: STAFF_MODEL,
-    max_tokens: 2000,
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
-    output_config: { effort: "low" },
-    system: [{ type: "text", text: conciergeSystem(), cache_control: { type: "ephemeral" } }],
-    messages,
-  });
+  const stream = chatStream({ system: conciergeSystem(), messages });
 
   const encoder = new TextEncoder();
   let answer = "";
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        for await (const event of stream) {
-          if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-            answer += event.delta.text;
-            controller.enqueue(encoder.encode(event.delta.text));
-          }
+        for await (const piece of stream.text()) {
+          answer += piece;
+          controller.enqueue(encoder.encode(piece));
         }
-        const final = await stream.finalMessage();
-        if (!answer || final.stop_reason === "refusal") {
+        if (!answer || stream.refused()) {
           const sorry = locale === "th" ? "ขออภัยค่ะ น้องซันตอบคำถามนี้ไม่ได้ ลองถามเรื่องโซลาร์และสิทธิ์ 75,000 บาทได้เลยค่ะ" : "Sorry, I can't help with that one. Ask me about solar and the 75,000 THB subsidy.";
           if (!answer) {
             answer = sorry;
@@ -116,7 +105,7 @@ export async function POST(req: Request) {
           }
         }
       } catch (error) {
-        console.error("[staff] concierge failed:", describeClaudeError(error));
+        console.error("[staff] concierge failed:", describeAiError(error));
         if (!answer) {
           // Never leave the visitor with an empty bubble: fall back to the canned answer.
           answer = faqAnswer(question, locale);

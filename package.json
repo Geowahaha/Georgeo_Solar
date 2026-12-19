@@ -35,6 +35,7 @@
     "lucide-react": "^1.8.0",
     "next": "^15.5.31",
     "next-intl": "^4.9.1",
+    "openai": "^7.79.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-hook-form": "^7.72.1",

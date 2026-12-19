@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
-import { askStructured } from "../claude";
+import { askStructured } from "../ai";
 import { daysAgo, logRun, openTask } from "../core";
 
 /**

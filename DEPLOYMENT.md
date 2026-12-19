@@ -131,6 +131,7 @@ moderation, collections, a daily brief and a prospecting scout. Control center: 
 | Name | Needed | What it does |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | optional | Switches the staff from rule-based mode to Claude (`claude-opus-5-5`; override with `STAFF_MODEL`). Without it every job still runs on rules and the chat answers from a small FAQ. |
+| `OPENAI_API_KEY` | optional | Alternative to `ANTHROPIC_API_KEY`: the staff then runs on OpenAI (`gpt-6.3-astra`; override with `STAFF_OPENAI_MODEL`) through the Responses API, including the scout's web search. Requests are sent with `store: false`. If both keys are set Claude is used, unless `STAFF_AI_PROVIDER=openai`. |
 | `CRON_SECRET` | for the schedule | 16+ random characters. The cron trigger in `wrangler.jsonc` (every 30 minutes) calls `POST /api/staff/cron` with it. Without it, shifts run only from "run now" in the control center. |
 | `STAFF_READ_DOCUMENTS=1` | optional | Lets the verification staff read uploaded company certificates and engineer licences. Off by default because it sends those documents to the AI provider. ID cards are never sent. |
 | `RESEND_API_KEY`, `STAFF_EMAIL_FROM` | optional | E-mail copies of installer notifications through Resend. Without them notifications appear in the partner portal only. |
@@ -146,7 +147,7 @@ province, system size, package price, roof details and the customer's free-text 
 ### Prospecting scout (migration 006)
 
 The scout searches the public web with Claude's hosted web search (AI mode only; it needs
-`ANTHROPIC_API_KEY`, and web search is billed per search on top of tokens). Every 8 hours it does
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, and web search is billed per search on top of tokens). Every 8 hours it does
 one run: one kind of prospect (public posts from people interested in solar, businesses that could
 install it, installers to recruit) in one province, at most 8 finds, rotating through
 `SCOUT_PROVINCES` (comma-separated Thai province names; defaults to 11 large markets).
