@@ -11,6 +11,7 @@ export async function MarketingFooter() {
     { href: "/market", label: tm("navMarket") },
     { href: "/installers", label: tm("nav") },
     { href: "/partner/join", label: tm("home.forPros") },
+    { href: "/solar", label: tm("navProvinces") },
     { href: "/projects", label: th("projects") },
     { href: "/login", label: th("account") },
   ];

@@ -79,7 +79,7 @@ function guessUtility(address: string | null): Utility {
   return /กรุงเทพ|นนทบุรี|สมุทรปราการ|bangkok|nonthaburi|samut prakan/i.test(address) ? "MEA" : "PEA";
 }
 
-export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: InitialLocation | null } = {}) {
+export function SubsidyQuoteBuilder({ initialLocation, sourceRef }: { initialLocation?: InitialLocation | null; sourceRef?: string | null } = {}) {
   const t = useTranslations("Subsidy");
   const locale = useLocale();
   const thb = (n: number, d = 0) => `${formatThb(n, locale, d)} ${t("currency")}`;
@@ -296,6 +296,7 @@ export function SubsidyQuoteBuilder({ initialLocation }: { initialLocation?: Ini
       <input type="hidden" name="rightStatus" value={rightStatus} />
       <input type="hidden" name="registrationHelp" value={String(rightStatus === "not_yet" && registrationHelp)} />
       <input type="hidden" name="consent" value={String(consent)} />
+      {sourceRef ? <input type="hidden" name="ref" value={sourceRef} /> : null}
 
       <div className="space-y-8">
         {/* Step 1 */}

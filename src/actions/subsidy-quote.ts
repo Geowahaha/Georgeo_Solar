@@ -42,6 +42,7 @@ export async function createSubsidyQuoteAction(
 }
 
 async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
+  const sourceRef = String(formData.get("ref") ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40) || null;
   const parsed = subsidyQuoteSchema.safeParse({
     phone: normalisePhone(String(formData.get("phone") ?? "")),
     fullName: formData.get("fullName"),
@@ -132,6 +133,8 @@ async function createInner(formData: FormData): Promise<SubsidyQuoteState> {
   const { data: row, error } = await supabase
     .from("subsidy_quotes")
     .insert({
+      // Channel that sent the customer (?ref= on the quote page). Needs migration 009; omitted when absent.
+      ...(sourceRef ? { ref: sourceRef } : {}),
       full_name: data.fullName,
       phone: data.phone,
       contact_email: data.contactEmail,
