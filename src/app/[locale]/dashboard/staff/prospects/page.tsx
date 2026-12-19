@@ -5,7 +5,7 @@ import { StaffAvatar } from "@/components/staff/staff-avatar";
 import { Link } from "@/i18n/navigation";
 import { marketDb } from "@/lib/marketplace/server";
 import { aiEnabled } from "@/lib/staff/ai";
-import { PROSPECT_KINDS, type ProspectKind, scoutAreas } from "@/lib/staff/jobs/scout";
+import { MAX_POST_AGE_DAYS, MIN_FIT_SCORE, PLAY_TH, PROSPECT_KINDS, type ProspectKind, scoutAreas } from "@/lib/staff/jobs/scout";
 import { STAFF } from "@/lib/staff/roster";
 
 export const metadata: Metadata = { title: "Prospects" };
@@ -28,6 +28,10 @@ type Prospect = {
   draft_message: string | null;
   status: "new" | "published" | "contacted" | "dismissed";
   found_at: string;
+  segment?: string | null;
+  posted_on?: string | null;
+  est_kw?: number | null;
+  evidence?: string | null;
 };
 
 const KIND: Record<ProspectKind, { label: string; hint: string; path: string }> = {
@@ -124,6 +128,11 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
           โพสต์ของบุคคลทั่วไป ระบบเก็บเฉพาะลิงก์และหัวข้อ ไม่เก็บชื่อ เบอร์โทร หรืออีเมลของเจ้าของโพสต์ ส่วนธุรกิจ เก็บเฉพาะช่องทางที่ธุรกิจประกาศเอง
           และตัดเบอร์มือถือกับอีเมลส่วนตัวออก พื้นที่ที่ค้น: {scoutAreas().join(", ")}
         </p>
+        <p className="mt-3 font-medium text-slate-200">เกณฑ์คัดคุณภาพ</p>
+        <p className="mt-1">
+          ระบบตัดทิ้งเองก่อนถึงคุณ: รายการที่ได้คะแนนต่ำกว่า {MIN_FIT_SCORE} โพสต์ที่เก่ากว่า {MAX_POST_AGE_DAYS} วันหรือไม่มีวันที่ และธุรกิจที่ไม่มีช่องทางติดต่อสาธารณะ
+          กลุ่มที่ค้น: {Object.values(PLAY_TH).join(", ")}
+        </p>
       </div>
 
       <nav className="flex flex-wrap items-center gap-2">
@@ -145,7 +154,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
 
       {list.length === 0 ? (
         <p className={`${panel} p-8 text-center text-sm text-slate-400`}>
-          {status === "new" ? "ยังไม่มีรายการรอตรวจ กด “ออกหาตอนนี้” หรือรอรอบอัตโนมัติ (ทุก 8 ชั่วโมง ครั้งละหนึ่งประเภทในหนึ่งจังหวัด)" : "ไม่มีรายการ"}
+          {status === "new" ? "ยังไม่มีรายการรอตรวจ กด “ออกหาตอนนี้” หรือรอรอบอัตโนมัติ แต่ละรอบค้นหนึ่งกลุ่มเป้าหมายในหนึ่งจังหวัด และส่งมาเฉพาะรายการที่ผ่านเกณฑ์" : "ไม่มีรายการ"}
         </p>
       ) : (
         <ul className="space-y-3">
@@ -156,13 +165,18 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
             return (
               <li key={p.id} className={`${panel} p-5`}>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 font-medium text-cyan-200">{KIND[p.kind].label}</span>
+                  <span className="rounded-full bg-cyan-400/15 px-2 py-0.5 font-medium text-cyan-200">
+                    {(p.segment && PLAY_TH[p.segment]) || KIND[p.kind].label}
+                  </span>
+                  {p.est_kw ? <span className="rounded-full bg-amber-400/15 px-2 py-0.5 font-medium text-amber-200">ประมาณ {p.est_kw.toLocaleString("en-US")} kW</span> : null}
+                  {p.posted_on && <span className="text-slate-300">ลงวันที่ {when(`${p.posted_on}T12:00:00Z`)}</span>}
                   {p.province && <span className="text-slate-400">{p.province}</span>}
                   <span className="text-slate-500">พบเมื่อ {when(p.found_at)}</span>
                   <span className="ml-auto rounded-full border border-slate-700 px-2 py-0.5 text-slate-300">ความน่าสนใจ {p.fit_score}/100</span>
                 </div>
                 <h2 className="mt-2 font-semibold text-white">{p.business_name ? `${p.business_name} · ${p.title}` : p.title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-300">{p.summary}</p>
+                {p.evidence && <p className="mt-1 text-xs text-slate-300">หลักฐานจากหน้าเว็บ: {p.evidence}</p>}
                 {p.reason && <p className="mt-1 text-xs text-slate-400">เหตุผล: {p.reason}</p>}
                 {(p.business_phone || p.business_email || web) && (
                   <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">

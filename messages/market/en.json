@@ -496,5 +496,6 @@
     "unclaimedBody": "Scout found these businesses on the public web. We have not checked them, so they carry no badge.",
     "claim": "Is this your business? Register to get verified",
     "website": "Website"
-  }
+  },
+  "navProvinces": "Solar by province"
 }

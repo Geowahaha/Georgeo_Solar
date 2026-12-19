@@ -25,6 +25,12 @@ function parseLocation(sp: Record<string, string | string[] | undefined>): Initi
 }
 
 
+/** Which channel sent the visitor (?ref=): a province page, the scout's invitation, a partner link. */
+function parseRef(sp: Record<string, string | string[] | undefined>): string | null {
+  const raw = Array.isArray(sp.ref) ? sp.ref[0] : sp.ref;
+  return (raw ?? "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40) || null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -34,7 +40,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SubsidyPage({ params, searchParams }: Props) {
   const { locale } = await params;
-  const initialLocation = parseLocation(await searchParams);
+  const sp = await searchParams;
+  const initialLocation = parseLocation(sp);
+  const sourceRef = parseRef(sp);
   setRequestLocale(locale);
   const t = await getTranslations("Subsidy");
   const count = await getSubsidyQuoteCount();
@@ -80,7 +88,7 @@ export default async function SubsidyPage({ params, searchParams }: Props) {
           </div>
         </section>
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <SubsidyQuoteBuilder key={locale} initialLocation={initialLocation} />
+          <SubsidyQuoteBuilder key={locale} initialLocation={initialLocation} sourceRef={sourceRef} />
         </div>
         <ProgramInfo />
       </main>

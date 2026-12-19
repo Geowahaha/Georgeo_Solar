@@ -29,6 +29,8 @@ type Row = {
   status: string;
   created_at: string;
   breakdown: { rightStatus?: string; registrationHelp?: boolean } | null;
+  /** Channel that sent the customer (migration 009). */
+  ref: string | null;
 };
 
 const thb = (n: number) => new Intl.NumberFormat("th-TH").format(Number(n));
@@ -39,7 +41,7 @@ export default async function SubsidyQuotesDashboard() {
   const { data, error } = await supabase
     .from("subsidy_quotes")
     .select(
-      "id, quote_no, full_name, phone, utility, size_kw, inverter_id, battery_id, total_incl_vat, customer_pays, status, created_at, breakdown",
+      "id, quote_no, full_name, phone, utility, size_kw, inverter_id, battery_id, total_incl_vat, customer_pays, status, created_at, breakdown, ref",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -96,6 +98,7 @@ export default async function SubsidyQuotesDashboard() {
                 <TableCell>
                   <div>{r.full_name}</div>
                   <div className="text-xs text-slate-500">{r.phone}</div>
+                  {r.ref ? <div className="mt-1 inline-block rounded bg-cyan-500/15 px-1.5 py-0.5 text-[11px] text-cyan-300">via {r.ref}</div> : null}
                   {r.breakdown?.registrationHelp ? (
                     <div className="mt-1 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300">
                       Help register People Solar

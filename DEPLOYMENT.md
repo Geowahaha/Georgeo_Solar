@@ -144,15 +144,36 @@ transfer, anything about a review (reviews are flagged, never hidden automatical
 Customer names, phone numbers and addresses are not sent to the AI provider. The model sees
 province, system size, package price, roof details and the customer's free-text message.
 
-### Prospecting scout (migration 006)
+### Prospecting scout (migrations 006 and 009)
 
-The scout searches the public web with Claude's hosted web search (AI mode only; it needs
-`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, and web search is billed per search on top of tokens). Every 8 hours it does
-one run: one kind of prospect (public posts from people interested in solar, businesses that could
-install it, installers to recruit) in one province, at most 8 finds, rotating through
-`SCOUT_PROVINCES` (comma-separated Thai province names; defaults to 11 large markets).
+Run `supabase/migrations/009_scout_quality.sql` before deploying this version (it adds
+`prospects.segment / posted_on / est_kw / evidence` and `subsidy_quotes.ref`).
+
+The scout searches the public web with the provider's hosted web search (AI mode only; it needs
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, and web search is billed per search on top of tokens). Every 6 hours
+(`SCOUT_EVERY_HOURS`) it runs one "play" in one province, up to 10 searches and at most 6 finds, rotating
+through 8 plays and `SCOUT_PROVINCES` (comma-separated Thai province names; defaults to 11 large markets).
+Six plays look for businesses with a daytime load and their own roof (factories and warehouses, cold
+storage and food processing, hotels and apartments, private schools and hospitals, large retail, and
+businesses in the news for expanding or cutting power costs); one looks for fresh public posts from
+people asking for an installer; one looks for installers to recruit.
+
+Quality gates are enforced in code (`toRow` in `src/lib/staff/jobs/scout.ts`), not left to the model:
+fit score under 60 is dropped; a consumer post must carry a date and be at most 45 days old; a news
+trigger at most 150 days old; a business or installer must have a published office phone, company e-mail
+or website; an organisation already in the queue (same website) is not added again. Each kept find stores
+the evidence quoted from the page, the page date and, for businesses, an estimated system size. The run
+log says how many finds were dropped and why.
+
 Finds wait at `/dashboard/staff/prospects`. Nothing is contacted automatically: the admin opens the
 source page, copies the drafted invitation if useful, and marks the item contacted or skipped.
+
+### Province pages and lead source (inbound)
+
+`/solar` and `/solar/<province>` (77 provinces, Thai and English, in `sitemap.xml`) are search landing
+pages built from the price catalog: prices, subsidy, PEA or MEA, steps and FAQ with structured data.
+Their button opens `/subsidy?ref=prov-<slug>`; the quote stores that `ref` and `/dashboard/subsidy`
+shows it, so each lead's source is known. Any link can carry its own `?ref=` (letters, digits, `-`, `_`).
 
 Privacy (PDPA): for an individual's post only the link and the topic are stored, never a name,
 phone number or e-mail (enforced in code and by a table constraint). For businesses only contact

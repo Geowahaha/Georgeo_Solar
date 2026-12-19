@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PROVINCE_PAGES } from "@/lib/marketplace/province-pages";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
@@ -17,5 +18,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/en/projects`, lastModified, changeFrequency: "weekly" as const, priority: 0.84 },
     { url: `${base}/en/login`, lastModified, changeFrequency: "monthly" as const, priority: 0.3 },
   ];
-  return [...th, ...en];
+  const market = ["/market", "/installers", "/partner/join"].flatMap((p) => [
+    { url: `${base}${p}`, lastModified, changeFrequency: "daily" as const, priority: 0.8 },
+    { url: `${base}/en${p}`, lastModified, changeFrequency: "daily" as const, priority: 0.7 },
+  ]);
+  // One landing page per province: the inbound channel for "ติดโซลาร์ <จังหวัด>" searches.
+  const provinces = PROVINCE_PAGES.flatMap((p) => [
+    { url: `${base}/solar/${p.slug}`, lastModified, changeFrequency: "weekly" as const, priority: 0.75 },
+    { url: `${base}/en/solar/${p.slug}`, lastModified, changeFrequency: "weekly" as const, priority: 0.6 },
+  ]);
+  return [...th, ...en, ...market, ...provinces];
 }
