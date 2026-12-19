@@ -44,6 +44,9 @@ function taskLink(t: Task): { href: string; label: string } | null {
       return { href: "/dashboard/marketplace", label: "เปิดหน้าค่าธรรมเนียม" };
     case "review_comment":
       return t.payload.leadId ? { href: `/market/${String(t.payload.leadId)}`, label: "ดูโพสต์งาน" } : null;
+    case "recheck_utility_PEA":
+    case "recheck_utility_MEA":
+      return t.subject_id ? { href: `/dashboard/installers/${t.subject_id}#utility`, label: "เปิดหน้าตรวจทะเบียนการไฟฟ้า" } : null;
     case "review_prospects":
       return { href: "/dashboard/staff/prospects", label: "เปิดรายชื่อเป้าหมาย" };
     case "review_review":

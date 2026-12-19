@@ -7,6 +7,7 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { RequestQuoteForm } from "@/components/marketplace/request-quote-form";
 import { Stars } from "@/components/marketplace/stars";
 import { TrustBadges } from "@/components/marketplace/trust-badges";
+import { UTILITY_NAME, confirmedRegistrations, officialSearchUrl } from "@/lib/marketplace/utility";
 import { card } from "@/components/marketplace/ui";
 import { provinceLabel } from "@/lib/marketplace/config";
 import { getSessionUser, marketDb, publicImageUrl } from "@/lib/marketplace/server";
@@ -75,10 +76,9 @@ export default async function StorefrontPage({ params }: Props) {
     { ok: true, label: t("store.credCompany") },
     { ok: Boolean(i.engineer_license_no), label: t("store.credEngineer") },
     { ok: true, label: t("store.credIdentity") },
-    // PEA/MEA: only a code an admin checked against the utility's list counts.
-    { ok: Boolean(i.utility_verified_at && i.pea_vendor_code), label: `${t("store.credPea")}: ${i.pea_vendor_code}` },
-    { ok: Boolean(i.utility_verified_at && i.mea_vendor_code), label: `${t("store.credMea")}: ${i.mea_vendor_code}` },
   ].filter((c) => c.ok);
+
+  const regs = confirmedRegistrations(i);
 
   return (
     <div className="flex min-h-screen flex-col bg-black text-white">
@@ -224,6 +224,30 @@ export default async function StorefrontPage({ params }: Props) {
                     </li>
                   ))}
                 </ul>
+                {regs.length > 0 ? (
+                  <div className="mt-4 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3">
+                    <p className="text-sm font-medium text-sky-200">{t("trust.registryTitle")}</p>
+                    <ul className="mt-2 space-y-2 text-sm">
+                      {regs.map((r) => (
+                        <li key={r.utility}>
+                          <p className="text-neutral-200">
+                            {UTILITY_NAME[r.utility][locale === "en" ? "en" : "th"]} · {t("trust.regNo", { code: r.code })}
+                          </p>
+                          <p className="text-xs text-neutral-500">{t("trust.checkedOn", { date: dateFmt.format(new Date(r.checkedAt)) })}</p>
+                          <a
+                            href={officialSearchUrl(r.utility, r.code)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-sky-300 underline underline-offset-2 hover:text-sky-200"
+                          >
+                            {t("trust.verifyYourself", { who: r.utility })}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-xs text-neutral-500">{t("trust.registryBody")}</p>
+                  </div>
+                ) : null}
                 <div className="mt-4 space-y-1 text-sm text-neutral-400">
                   {i.website ? (
                     <a href={i.website} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-2 hover:text-white">

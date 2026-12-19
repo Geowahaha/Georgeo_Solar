@@ -1,20 +1,20 @@
 import { BadgeCheck, Zap } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { confirmedRegistrations } from "@/lib/marketplace/utility";
 
 export type TrustInfo = {
   status?: string | null;
-  utility_verified_at?: string | null;
+  pea_verified_at?: string | null;
+  mea_verified_at?: string | null;
   pea_vendor_code?: string | null;
   mea_vendor_code?: string | null;
 };
 
-/** Which utility badge an installer has earned: only codes an admin checked count. */
+/** Which utility badge an installer has earned: only registrations a person confirmed on the utility's own list count. */
 export function utilityBadge(i: TrustInfo): { who: string; codes: string[] } | null {
-  if (!i.utility_verified_at) return null;
-  const pea = i.pea_vendor_code?.trim();
-  const mea = i.mea_vendor_code?.trim();
-  if (!pea && !mea) return null;
-  return { who: [pea && "PEA", mea && "MEA"].filter(Boolean).join(" / "), codes: [pea, mea].filter((c): c is string => Boolean(c)) };
+  const regs = confirmedRegistrations(i);
+  if (regs.length === 0) return null;
+  return { who: regs.map((r) => r.utility).join(" / "), codes: regs.map((r) => r.code) };
 }
 
 /**

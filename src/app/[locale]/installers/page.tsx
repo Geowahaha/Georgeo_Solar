@@ -48,7 +48,7 @@ export default async function InstallersPage({ params, searchParams }: Props) {
       : null;
     let query = db
       .from("installers")
-      .select("id, slug, business_name, province, service_provinces, rating_avg, review_count, installed_jobs, logo_path, cover_path, about, status, utility_verified_at, pea_vendor_code, mea_vendor_code")
+      .select("id, slug, business_name, province, service_provinces, rating_avg, review_count, installed_jobs, logo_path, cover_path, about, status, pea_verified_at, mea_verified_at, pea_vendor_code, mea_vendor_code")
       .eq("status", "verified")
       .order("rating_avg", { ascending: false })
       .order("review_count", { ascending: false })

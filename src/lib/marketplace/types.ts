@@ -37,6 +37,9 @@ export type InstallerRow = {
   /** Set when an admin checked the PEA/MEA vendor code against the utility's list. */
   utility_verified_at?: string | null;
   utility_note?: string | null;
+  /** Per utility: when a person last confirmed the registration on the utility's own list. */
+  pea_verified_at?: string | null;
+  mea_verified_at?: string | null;
   lead_fee_thb: number | null;
   accepting_leads: boolean;
   rating_avg: number;

@@ -264,7 +264,9 @@
     "full": "This job already has enough installers",
     "dealValue": "Enter the deal value before marking the job won",
     "commentAuth": "Only verified installers and the job owner can comment",
-    "tooMany": "Too many comments. Please try again tomorrow."
+    "tooMany": "Too many comments. Please try again tomorrow.",
+    "peaVendorCode": "A PEA registration number is P followed by 5 digits, e.g. P00393",
+    "meaVendorCode": "An MEA registration number is 5 digits, e.g. 00665"
   },
   "km": "{km} km",
   "board": {
@@ -434,13 +436,18 @@
     "jd": "Verified by JDSOLAR",
     "jdHint": "Company documents, identity and licences checked",
     "utility": "Registered with {who}",
-    "utilityHint": "Our team checked the vendor code against the utility's list",
+    "utilityHint": "We searched the utility's official list by this company's juristic number and found it registered",
     "code": "Code {code}",
     "unverified": "Not verified",
     "legendTitle": "What the badges mean",
     "legendJd": "Our team checked the company certificate, ID and engineer licence.",
-    "legendUtility": "Our team checked the vendor code against the PEA or MEA list. A code that was only typed in does not earn this badge.",
-    "legendNone": "Businesses that have not passed carry no badge."
+    "legendUtility": "We searched PEA's or MEA's official list of registered installers by the company's juristic number and the name and registration number matched. A number the installer typed that we have not checked gets no badge.",
+    "legendNone": "Businesses that have not passed carry no badge.",
+    "checkedOn": "Last checked against the official list on {date}",
+    "verifyYourself": "Check it yourself on the {who} site",
+    "registryTitle": "Utility registration",
+    "registryBody": "Looked up by the company's juristic number on the official lists. You can repeat the check yourself any time.",
+    "regNo": "Registration {code}"
   },
   "quality": {
     "label": "Lead quality",

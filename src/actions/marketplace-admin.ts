@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { isProvince } from "@/lib/marketplace/config";
 import { createLeadFromSubsidyQuote, getSessionUser, marketDb, routeLead } from "@/lib/marketplace/server";
+import { UTILITIES, digitsOnly, normalizeRegistrationNo, type Utility } from "@/lib/marketplace/utility";
 import { closeTasks, notify } from "@/lib/staff/core";
 import { staffEvent } from "@/lib/staff/run";
 
@@ -52,26 +54,67 @@ export async function setInstallerStatusAction(fd: FormData): Promise<void> {
   if (data?.slug) revalidatePath(`/installers/${data.slug}`);
 }
 
-/** Admin checked the PEA/MEA vendor code against the utility's own list (or takes the badge away). */
-export async function setUtilityVerifiedAction(fd: FormData): Promise<void> {
+/**
+ * Record what a person saw on the utility's own list of registered installers.
+ * The badge goes on only when the official page listed the company under the same juristic
+ * number we hold, and the registration number and legal name it showed were written down.
+ * Every check, passed or not, is kept in utility_checks.
+ */
+export async function recordUtilityCheckAction(fd: FormData): Promise<void> {
   const { user, db } = await admin();
   const id = s(fd, "installerId");
-  const on = s(fd, "verified") === "true";
-  const { data: cur } = await db.from("installers").select("slug, pea_vendor_code, mea_vendor_code").eq("id", id).maybeSingle();
-  if (!cur) return;
-  // No badge without a code to point at.
-  if (on && !cur.pea_vendor_code && !cur.mea_vendor_code) return;
-  await db
+  const utility = s(fd, "utility") as Utility;
+  if (!UTILITIES.includes(utility)) return;
+  const { data: cur } = await db
     .from("installers")
-    .update({
-      utility_verified_at: on ? new Date().toISOString() : null,
-      utility_verified_by: on ? user.id : null,
-      utility_note: s(fd, "note").slice(0, 300) || null,
-    })
-    .eq("id", id);
-  revalidatePath(`/dashboard/installers/${id}`);
+    .select("slug, tax_id, pea_vendor_code, mea_vendor_code, pea_verified_at, mea_verified_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!cur) return;
+
+  const listed = s(fd, "result") === "listed";
+  const registrationNo = normalizeRegistrationNo(utility, s(fd, "registrationNo"));
+  const officialName = s(fd, "officialName").slice(0, 200);
+  const taxMatched = fd.get("taxMatched") === "on";
+  const back = `/dashboard/installers/${id}`;
+  // "Listed" needs the full evidence; anything less is not recorded as a pass.
+  if (listed && (!registrationNo || officialName.length < 3 || !taxMatched || digitsOnly(cur.tax_id).length !== 13)) {
+    redirect(`${back}?utilityError=${utility}`);
+  }
+
+  const { error } = await db.from("utility_checks").insert({
+    installer_id: id,
+    utility,
+    result: listed ? "listed" : "not_listed",
+    registration_no: listed ? registrationNo : null,
+    official_name: listed ? officialName : null,
+    tax_id_matched: listed,
+    searched_by: digitsOnly(cur.tax_id) || null,
+    note: s(fd, "note").slice(0, 300) || null,
+    checked_by: user.id,
+  });
+  if (error) {
+    console.error("utility_checks insert:", error.message);
+    redirect(`${back}?utilityError=${utility}`);
+  }
+
+  const now = new Date().toISOString();
+  const pea = utility === "PEA" ? (listed ? now : null) : cur.pea_verified_at;
+  const mea = utility === "MEA" ? (listed ? now : null) : cur.mea_verified_at;
+  const update: Record<string, unknown> = {
+    pea_verified_at: pea,
+    mea_verified_at: mea,
+    utility_verified_at: pea ?? mea,
+    utility_verified_by: user.id,
+  };
+  // The number on the badge is the one the utility's page showed, not the one the installer typed.
+  if (listed) update[utility === "PEA" ? "pea_vendor_code" : "mea_vendor_code"] = registrationNo;
+  await db.from("installers").update(update).eq("id", id);
+  await closeTasks(db, `recheck_utility_${utility}`, id, user.id);
+  revalidatePath(back);
   revalidatePath("/installers");
   revalidatePath(`/installers/${cur.slug}`);
+  redirect(back);
 }
 
 export async function setInstallerFeeAction(fd: FormData): Promise<void> {

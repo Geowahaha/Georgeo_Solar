@@ -120,7 +120,7 @@ Supabase variables the pages show "opening soon" and quotes keep using the R2 fa
 5. Matching: an installer covers a job when they serve its province or the job is inside their service radius
    (distance from the shop pin, or the province centre when there is no pin). Nearest first, rating breaks ties.
 
-## AI staff (migrations 005 to 007)
+## AI staff (migrations 005 to 008)
 
 Seven staff members run the marketplace: concierge chat, lead desk, installer verification,
 moderation, collections, a daily brief and a prospecting scout. Control center: `/dashboard/staff` (admin only).
@@ -164,6 +164,26 @@ The Worker entry is `worker-entry.mjs` (wraps `.open-next/worker.js` and adds th
 
 Run `supabase/migrations/007_trust_badges_and_radar.sql` after 006.
 
-- **Two badges.** "Verified by JDSOLAR" shows when an installer's status is `verified`. "Registered with PEA / MEA" (with the code) shows only after an admin checks the installer's code against the utility's own list and presses "Code checked: show badge" on `/dashboard/installers/[id]`. A code the installer typed gives no badge, and the badge comes off by itself when the installer changes a code. Installers that passed nothing get no badge.
+- **Two badges.** "Verified by JDSOLAR" shows when an installer's status is `verified`. "Registered with PEA / MEA" shows only after a registry check (below). Installers that passed nothing get no badge.
 - **Lead quality.** Each job on `/market` and `/partner/jobs` shows the grade and score the leads staff gave it, with filters for grade, size and province and a quality sort.
 - **Publishing the scout's finds.** On `/dashboard/staff/prospects` an admin presses "เผยแพร่ขึ้นเว็บ". Consumer posts and businesses appear under the "signals" tab on `/market`; only verified installers and admins get the source link and the drafted invitation. Installer listings appear on `/installers` as unverified, with no badge and no summary, and an invitation to apply. Nothing is public until an admin publishes it.
+
+### PEA / MEA registry check (migration 008)
+
+Run `supabase/migrations/008_utility_registry_checks.sql` after 007.
+
+The utilities publish their lists of registered installers, with legal name and 13-digit juristic number next to each registration number:
+
+- PEA: `https://peoplesolar.pea.co.th/vendors?q=<tax id | P00393 | name>`
+- MEA: `https://peoplesolar.mea.or.th/vendor?q=<tax id | 00665 | name>`
+
+Neither offers an interface for other systems. MEA's `robots.txt` allows only the bare `/vendor` page and disallows queries; PEA's site answers non-browser requests with a bot-protection page. So the platform does not fetch these pages. Instead:
+
+1. On `/dashboard/installers/[id]` the admin opens the official list, already searched by the installer's juristic number.
+2. The admin copies the registration number and legal name the page shows and ticks that the juristic number matches. "Listed" is refused without all three, and the table refuses it too.
+3. The badge then shows the number from the official page (not the one the installer typed). Every check, passed or not, stays in `utility_checks` with who and when.
+4. The badge comes off when the installer changes the number, tax ID or legal name, or when an admin records "not on the list".
+5. After 90 days (`UTILITY_RECHECK_DAYS`) the verification staff opens a re-check task. It also opens one for any number nobody has checked. It never confirms anything itself.
+6. The storefront shows the number, the last-checked date and a link so a customer can repeat the lookup on the utility's site.
+
+For fully automatic checks, ask PEA and MEA for a data feed or written permission; the code that would consume it belongs in `src/lib/marketplace/utility.ts`.

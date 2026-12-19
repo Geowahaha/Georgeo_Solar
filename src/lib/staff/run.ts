@@ -7,7 +7,7 @@ import { screenBacklog, screenComment, screenReview } from "./jobs/guard";
 import { announceOffers, followUps, onNewLead } from "./jobs/leads";
 import { dailyBrief } from "./jobs/manager";
 import { scout } from "./jobs/scout";
-import { reviewApplication, reviewPending } from "./jobs/verify";
+import { reviewApplication, reviewPending, utilityRechecks } from "./jobs/verify";
 import type { StaffId } from "./roster";
 
 /**
@@ -70,7 +70,7 @@ export async function runShift(db: SupabaseClient, opts: { only?: StaffId; force
   const report: ShiftReport = { ran: [], skipped: [], errors: [] };
   const jobs: [StaffId, () => Promise<unknown>][] = [
     ["leads", () => followUps(db)],
-    ["verify", () => reviewPending(db)],
+    ["verify", async () => [await reviewPending(db), await utilityRechecks(db)]],
     ["guard", () => screenBacklog(db)],
     ["finance", () => collect(db)],
     ["manager", () => dailyBrief(db, opts.forceBrief ?? false)],

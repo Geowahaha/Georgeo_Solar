@@ -4,6 +4,7 @@ import * as z from "zod/v4";
 import { REQUIRED_DOC_KINDS } from "@/lib/marketplace/config";
 import { DOCS_BUCKET } from "@/lib/marketplace/server";
 import type { InstallerRow } from "@/lib/marketplace/types";
+import { UTILITIES, UTILITY_RECHECK_DAYS } from "@/lib/marketplace/utility";
 import { askStructured } from "../claude";
 import { logRun, openTask } from "../core";
 
@@ -227,5 +228,45 @@ export async function reviewPending(db: SupabaseClient): Promise<number> {
   for (const r of data ?? []) {
     if (await reviewApplication(db, r.id as string)) n++;
   }
+  return n;
+}
+
+/**
+ * Utility registrations a person has to look up on the official PEA / MEA list: numbers an
+ * installer entered that nobody confirmed yet, and confirmations older than the re-check
+ * period (installers can be taken off the list). The staff only asks; it never confirms.
+ */
+export async function utilityRechecks(db: SupabaseClient): Promise<number> {
+  const { data } = await db
+    .from("installers")
+    .select("id, business_name, pea_vendor_code, mea_vendor_code, pea_verified_at, mea_verified_at")
+    .eq("status", "verified")
+    .or("pea_vendor_code.not.is.null,mea_vendor_code.not.is.null")
+    .limit(500);
+  let n = 0;
+  for (const r of (data ?? []) as Pick<InstallerRow, "id" | "business_name" | "pea_vendor_code" | "mea_vendor_code" | "pea_verified_at" | "mea_verified_at">[]) {
+    for (const utility of UTILITIES) {
+      const code = utility === "PEA" ? r.pea_vendor_code : r.mea_vendor_code;
+      const at = utility === "PEA" ? r.pea_verified_at : r.mea_verified_at;
+      if (!code?.trim()) continue;
+      const due = at ? Date.now() - new Date(at).getTime() > UTILITY_RECHECK_DAYS * 864e5 : true;
+      if (!due) continue;
+      const opened = await openTask(db, {
+        staff: "verify",
+        kind: `recheck_utility_${utility}`,
+        title: at ? `ถึงรอบตรวจทะเบียน ${utility} ของ ${r.business_name} อีกครั้ง` : `ตรวจทะเบียน ${utility} ของ ${r.business_name}`,
+        body: at
+          ? `ตรวจครั้งล่าสุดเกิน ${UTILITY_RECHECK_DAYS} วันแล้ว เปิดรายชื่อทางการของ ${utility} แล้วบันทึกผลอีกครั้ง`
+          : `ร้านกรอกเลขทะเบียน ${code} ยังไม่มีใครตรวจกับรายชื่อทางการของ ${utility} จึงยังไม่มีป้าย`,
+        subjectType: "installer",
+        subjectId: r.id,
+        priority: 3,
+        // One task per check round: a new round starts from the last confirmation (or the number itself).
+        dedupeKey: `recheck_utility_${utility}:${r.id}:${at ?? code}`,
+      });
+      if (opened) n++;
+    }
+  }
+  if (n > 0) await logRun(db, { staff: "verify", job: "utility_recheck_tasks", mode: "rules", summary: `ขอให้ตรวจทะเบียนการไฟฟ้า ${n} รายการ`, details: { count: n } });
   return n;
 }

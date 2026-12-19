@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { z } from "zod";
+import { normalizeRegistrationNo } from "@/lib/marketplace/utility";
 import {
   INSTALLER_DOC_KINDS,
   MARKET,
@@ -87,8 +88,9 @@ const profileSchema = z.object({
   offersHybrid: z.boolean(),
   offersBattery: z.boolean(),
   engineerLicenseNo: z.string().max(60).nullable(),
-  peaVendorCode: z.string().max(60).nullable(),
-  meaVendorCode: z.string().max(60).nullable(),
+  // Stored the way the utility prints it (P00393 / 00665). Anything that cannot be a registration number is refused.
+  peaVendorCode: z.string().max(60).nullable().refine((v) => !v || normalizeRegistrationNo("PEA", v) !== null, "peaVendorCode"),
+  meaVendorCode: z.string().max(60).nullable().refine((v) => !v || normalizeRegistrationNo("MEA", v) !== null, "meaVendorCode"),
   baseLat: z.coerce.number().min(5).max(21).nullable(),
   baseLng: z.coerce.number().min(97).max(106).nullable(),
   serviceRadiusKm: z.coerce.number().int().min(5).max(1000),
@@ -144,8 +146,8 @@ function profileColumns(p: z.infer<typeof profileSchema>) {
     offers_hybrid: p.offersHybrid,
     offers_battery: p.offersBattery,
     engineer_license_no: p.engineerLicenseNo,
-    pea_vendor_code: p.peaVendorCode,
-    mea_vendor_code: p.meaVendorCode,
+    pea_vendor_code: normalizeRegistrationNo("PEA", p.peaVendorCode),
+    mea_vendor_code: normalizeRegistrationNo("MEA", p.meaVendorCode),
     base_lat: p.baseLat,
     base_lng: p.baseLng,
     service_radius_km: p.serviceRadiusKm,
@@ -260,10 +262,18 @@ export async function updateStorefrontAction(_prev: ActionState | null, fd: Form
       await db.from("installer_photos").insert({ installer_id: inst.id, storage_path: path });
     }
 
-    // A changed PEA/MEA code has not been checked yet: the utility badge comes off until an admin re-checks it.
-    const u = update as { pea_vendor_code?: string | null; mea_vendor_code?: string | null; utility_verified_at?: null };
-    if ((u.pea_vendor_code ?? null) !== (inst.pea_vendor_code ?? null) || (u.mea_vendor_code ?? null) !== (inst.mea_vendor_code ?? null)) {
-      u.utility_verified_at = null;
+    // A registration is confirmed for one number and one legal entity. Change either and the badge
+    // comes off until a person looks it up on the utility's list again.
+    const u = update as Record<string, unknown>;
+    const identityChanged = (u.tax_id ?? null) !== (inst.tax_id ?? null) || (u.legal_name ?? null) !== (inst.legal_name ?? null);
+    let pea = inst.pea_verified_at ?? null;
+    let mea = inst.mea_verified_at ?? null;
+    if (identityChanged || (u.pea_vendor_code ?? null) !== (inst.pea_vendor_code ?? null)) pea = null;
+    if (identityChanged || (u.mea_vendor_code ?? null) !== (inst.mea_vendor_code ?? null)) mea = null;
+    if (pea !== (inst.pea_verified_at ?? null) || mea !== (inst.mea_verified_at ?? null)) {
+      u.pea_verified_at = pea;
+      u.mea_verified_at = mea;
+      u.utility_verified_at = pea ?? mea;
     }
     const { error } = await db.from("installers").update(update).eq("id", inst.id);
     if (error) {
