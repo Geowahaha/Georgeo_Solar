@@ -1,0 +1,314 @@
+{
+  "stages": {
+    "new": "New",
+    "contacted": "Contacted",
+    "site_visit": "Site visit",
+    "quoted": "Quoted",
+    "won": "Won",
+    "installed": "Installed",
+    "lost": "Lost"
+  },
+  "quoteStates": {
+    "draft": "Draft",
+    "sent": "Sent",
+    "viewed": "Viewed",
+    "accepted": "Accepted",
+    "declined": "Declined"
+  },
+  "filingStates": {
+    "requested": "Waiting for our team",
+    "in_review": "Checking documents",
+    "need_info": "Need more info",
+    "filed": "Filed with utility",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled"
+  },
+  "customers": {
+    "title": "My customers",
+    "hint": "Keep every customer in one place, set follow-up dates, and create quotes and utility paperwork from the customer page.",
+    "import": "Import jobs taken on JDSOLAR",
+    "imported": "Imported {n}",
+    "search": "Search name, phone or address",
+    "stage": "Stage",
+    "allStages": "All stages",
+    "filter": "Filter",
+    "empty": "No customers yet. Add the first one below.",
+    "add": "Add a customer"
+  },
+  "customer": {
+    "name": "Customer name",
+    "phone": "Phone",
+    "email": "E-mail",
+    "address": "Install address",
+    "province": "Province",
+    "roofPin": "Roof location",
+    "pinHere": "Pin where I am standing",
+    "pinNone": "No pin yet",
+    "locationError": "Could not get your location. Allow location access.",
+    "utility": "Utility",
+    "pea": "PEA",
+    "mea": "MEA",
+    "ca": "Electricity account no. (CA)",
+    "bill": "Monthly bill (THB)",
+    "followUp": "Follow-up date",
+    "notes": "Notes",
+    "save": "Save",
+    "saved": "Saved",
+    "add": "Add customer",
+    "details": "Customer details",
+    "setStage": "Set stage",
+    "delete": "Delete this customer"
+  },
+  "quote": {
+    "title": "Quotes",
+    "new": "New quote",
+    "edit": "Edit quote",
+    "none": "No quotes yet.",
+    "kwp": "System size (kWp)",
+    "tariff": "Tariff (THB/kWh)",
+    "validDays": "Valid for (days)",
+    "item": "Item",
+    "qty": "Qty",
+    "unitPrice": "Unit price",
+    "amount": "Amount",
+    "remove": "Remove line",
+    "addLine": "Add line",
+    "discount": "Discount",
+    "incVat": "Prices include VAT",
+    "subsidy": "Deduct People Solar support (up to 75,000 THB)",
+    "subsidyRange": "The programme covers 3–10 kWp only; nothing will be deducted at this size.",
+    "note": "Note to the customer",
+    "notePlaceholder": "Warranty, payment terms, install time",
+    "subtotal": "Subtotal",
+    "net": "Before VAT",
+    "vat": "VAT 7%",
+    "total": "Total incl. VAT",
+    "subsidyLine": "Government support",
+    "customerPays": "Customer pays",
+    "yearlySavings": "Yearly bill savings (est.)",
+    "payback": "Payback",
+    "years": "{n} yrs",
+    "create": "Create and get the customer link",
+    "update": "Save and resend"
+  },
+  "quotes": {
+    "sent": "Quotes sent",
+    "winRate": "Win rate",
+    "wonValue": "Accepted value",
+    "hint": "Send the link on LINE. You see when the customer opens it and when they accept.",
+    "pickCustomer": "Pick a customer to start",
+    "no": "No.",
+    "status": "Status"
+  },
+  "quoteView": {
+    "share": "Send to the customer",
+    "shareHint": "The customer opens this link without signing up, sees the roof, price, support and payback, and can accept on the spot.",
+    "line": "Send on LINE",
+    "open": "Open as customer",
+    "lineText": "{shop} sent you solar quote {no}. See the details and accept here: {url}",
+    "created": "Created",
+    "viewed": "Opened by customer",
+    "notYet": "Not yet"
+  },
+  "public": {
+    "title": "Rooftop solar quote",
+    "validUntil": "Valid until {date}",
+    "for": "Prepared for",
+    "roof": "Satellite view of the roof",
+    "roofCaption": "Satellite view of the site (Esri World Imagery)",
+    "size": "System size",
+    "yearlyKwh": "Yearly output (est.)",
+    "payback": "Payback (est.)",
+    "savingsNote": "About {savings} saved per year at {tariff} THB/kWh, based on Thailand's average sunshine; about {saving25} net over 25 years. Real figures depend on roof direction, shade and usage.",
+    "subsidyNote": "Support follows the People Solar programme rules (one right per person).",
+    "signName": "Type your name to confirm",
+    "signPlaceholder": "Full name",
+    "accept": "Accept this quote",
+    "decline": "Not now",
+    "thanks": "Your answer was sent to the installer. Thank you.",
+    "accepted": "Quote accepted ({name}). The installer will contact you to book the install.",
+    "declined": "The customer declined this quote.",
+    "expired": "This quote has expired. Please ask the installer for a new one.",
+    "print": "Print / save PDF",
+    "poweredBy": "Made with"
+  },
+  "permit": {
+    "title": "Utility paperwork",
+    "hint": "Enter the system spec. AI prepares the document checklist, a draft single line diagram, what the engineer must check and a cover letter.",
+    "utility": "Utility",
+    "pea": "PEA",
+    "mea": "MEA",
+    "kwp": "System size (kWp)",
+    "mode": "Mode",
+    "modeSelf": "Self-use, no export",
+    "modeSell": "Sell surplus",
+    "panelModel": "Panel model",
+    "panelWatt": "Watts per panel",
+    "panelQty": "Number of panels",
+    "inverterModel": "Inverter model",
+    "inverterKw": "Inverter size (kW)",
+    "phase": "Phase",
+    "roof": "Roof",
+    "roofs": {
+      "metal": "Metal sheet",
+      "tile": "Tile",
+      "concrete": "Concrete slab",
+      "other": "Other"
+    },
+    "battery": "Battery (if any)",
+    "batteryPlaceholder": "e.g. Huawei LUNA2000 5 kWh",
+    "peopleSolar": "This job uses the People Solar 75,000 THB support",
+    "create": "Let AI prepare the pack",
+    "working": "AI is preparing the pack...",
+    "privacy": "AI only sees the system spec, never the customer's name, phone, address or account number.",
+    "ruleMode": "Standard pack",
+    "packTitle": "{utility} grid-connection pack",
+    "byAi": "Drafted by AI",
+    "byRules": "Standard pack",
+    "verify": "Utility forms change; confirm on the official sites:",
+    "checklist": "Document checklist",
+    "progress": "{done} of {total} ready",
+    "groups": {
+      "utility": "Utility filing",
+      "authority": "Other authorities",
+      "program": "People Solar programme",
+      "site": "On site"
+    },
+    "summary": "System description",
+    "sld": "Draft single line diagram",
+    "checks": "What the engineer must check before signing",
+    "missing": "Still missing",
+    "missingCa": "Customer's electricity account number (CA)",
+    "letter": "Draft cover letter"
+  },
+  "filing": {
+    "title": "Let JDSOLAR take it to approval",
+    "pitch": "Send the files; our team checks them, our partner engineer signs the drawings, we file with the utility and follow up until approval. The fee of {price} is charged only once approved. Usually {days} days after documents are complete.",
+    "files": {
+      "id_card": "Account holder's ID copy",
+      "bill": "Electricity bill",
+      "house_reg": "House registration copy",
+      "poa": "Power of attorney (if any)",
+      "roof_photos": "Roof / meter / consumer unit photos",
+      "datasheets": "Panel and inverter datasheets",
+      "other": "Other documents"
+    },
+    "note": "Note to our team",
+    "notePlaceholder": "e.g. the customer prefers site access on Saturdays",
+    "consent": "I confirm the customer agreed to share these documents for the utility filing, and I accept the {price} fee on approval.",
+    "order": "Order filing ({price} on approval)",
+    "orderHint": "Status shows on the Permit filing page and we notify you when we need anything. Usually {days} days.",
+    "ordered": "Sent to our team",
+    "utilityRef": "Utility request no.",
+    "fee": "Fee",
+    "feeStates": {
+      "none": "Not charged yet",
+      "due": "Due",
+      "paid": "Paid",
+      "waived": "Waived"
+    },
+    "all": "See all filings",
+    "active": "In progress",
+    "approved": "Approved",
+    "due": "Fees due",
+    "howItWorks": "Open a customer's paperwork pack and press \"Order filing\". Our team takes it to utility approval. You pay only for approved jobs.",
+    "none": "No filings yet.",
+    "cancel": "Cancel this filing",
+    "payTitle": "Pay filing fees",
+    "payTo": "Transfer to PromptPay {id} ({name}) and enter the reference.",
+    "payRef": "Transfer reference",
+    "payReport": "I have paid",
+    "payReported": "Payment reported. We will check it."
+  },
+  "plan": {
+    "current": "Current plan",
+    "until": "until {date}",
+    "useQuotes": "Quotes this month: {used} / {limit}",
+    "usePermits": "AI paperwork packs this month: {used} / {limit}",
+    "unlimited": "unlimited",
+    "names": {
+      "free": "Free",
+      "pro": "Pro"
+    },
+    "free": "Free",
+    "month": "month",
+    "monthShort": "mo",
+    "yearlyNote": "or {price} a year (2 months free)",
+    "f": {
+      "crm": "Customer CRM, unlimited",
+      "quotes": "{n} link quotes a month",
+      "permits": "{n} AI utility paperwork packs a month",
+      "filing": "Done-for-you filing, {pct}% off",
+      "whiteLabel": "Quotes fully in your own brand",
+      "priority": "JDSOLAR leads before Free shops at the same distance",
+      "filingBase": "Done-for-you filing, pay on approval"
+    },
+    "payTo": "Transfer to PromptPay {id} ({name}) and enter the reference. We switch Pro on after checking.",
+    "period": "Period",
+    "monthly": "Monthly {price}",
+    "yearly": "Yearly {price}",
+    "ref": "Reference",
+    "refPlaceholder": "Transfer reference",
+    "report": "Report subscription payment",
+    "reported": "Payment reported. Pro switches on after we check it.",
+    "history": "Payment history",
+    "payStates": {
+      "pending": "Checking",
+      "paid": "Confirmed",
+      "rejected": "Rejected"
+    }
+  },
+  "pro": {
+    "metaTitle": "JDSOLAR Pro for solar installers: utility paperwork, quotes, customers",
+    "metaDescription": "Free tools for solar installers: link quotes, AI utility paperwork for PEA/MEA, and a done-for-you filing service paid only on approval.",
+    "badge": "For solar installers",
+    "h1": "Close jobs faster. We finish the utility paperwork.",
+    "lead": "People Solar jobs must request grid connection by {deadline}. Don't let paperwork be the bottleneck: quote and prepare documents with our free tools, then let our team take the filing to approval. You pay only for approved jobs.",
+    "cta": "Start free",
+    "ctaMember": "Member sign-in",
+    "pillars": {
+      "filing": {
+        "title": "Filing done for you",
+        "body": "Our team plus a partner engineer signs the drawings, files with PEA/MEA and follows up to approval. Pay on approval."
+      },
+      "quotes": {
+        "title": "Quotes that close",
+        "body": "One LINE link with a satellite roof view, subsidy and payback. Customers accept on the spot."
+      },
+      "crm": {
+        "title": "No lost customers",
+        "body": "Every customer in one place, follow-up dates, and you see who opened your quote."
+      },
+      "leads": {
+        "title": "Jobs from JDSOLAR",
+        "body": "Verified shops get leads from customers asking for prices on our site."
+      }
+    },
+    "howTitle": "How done-for-you filing works",
+    "steps": {
+      "1": {
+        "title": "Enter the system spec",
+        "body": "AI prepares the checklist, a draft single line diagram and the cover letter at once."
+      },
+      "2": {
+        "title": "Attach files and order",
+        "body": "ID, bill, site photos, datasheets."
+      },
+      "3": {
+        "title": "We check, the engineer signs, we file",
+        "body": "If anything is missing we tell you in the app. No phone tag."
+      },
+      "4": {
+        "title": "Pay once approved",
+        "body": "Not approved, no fee."
+      }
+    },
+    "filingPriceTitle": "Filing fee per job",
+    "filingPriceBody": "Charged only when the utility approves. Usually {days} days after documents are complete.",
+    "filingPriceNote": "Pro members get {pct}% off. VAT included; utility fees (if any) not included.",
+    "plansTitle": "Tools",
+    "whyTitle": "Why not just use ChatGPT?",
+    "whyBody": "A general AI gives advice. It doesn't file for you, has no engineer to sign, sends you no customers and doesn't know how long each utility office takes to approve. JDSOLAR Pro sells finished work, not just answers."
+  }
+}

@@ -47,6 +47,11 @@ function taskLink(t: Task): { href: string; label: string } | null {
     case "recheck_utility_PEA":
     case "recheck_utility_MEA":
       return t.subject_id ? { href: `/dashboard/installers/${t.subject_id}#utility`, label: "เปิดหน้าตรวจทะเบียนการไฟฟ้า" } : null;
+    case "permit_filing":
+    case "confirm_filing_payment":
+      return { href: "/dashboard/filings", label: "เปิดงานเดินเรื่องขออนุญาต" };
+    case "confirm_subscription":
+      return { href: "/dashboard/subscriptions", label: "เปิดหน้าค่าสมาชิก JDSOLAR Pro" };
     case "business_inquiry":
       return { href: "/dashboard/business", label: "เปิดรายการลูกค้าธุรกิจ" };
     case "review_prospects":

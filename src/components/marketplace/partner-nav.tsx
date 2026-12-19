@@ -7,9 +7,13 @@ export async function PartnerNav({ installer, active }: { installer: InstallerRo
   const items = [
     { href: "/partner", key: "home" },
     { href: "/partner/jobs", key: "jobs" },
+    { href: "/partner/customers", key: "customers" },
+    { href: "/partner/quotes", key: "quotes" },
+    { href: "/partner/filings", key: "filings" },
     { href: "/partner/profile", key: "profile" },
     { href: "/partner/reviews", key: "reviews" },
     { href: "/partner/billing", key: "billing" },
+    { href: "/partner/plan", key: "plan" },
   ] as const;
   const tone = {
     pending: "bg-amber-500/15 text-amber-200",

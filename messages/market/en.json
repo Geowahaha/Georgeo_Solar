@@ -82,7 +82,11 @@
       "reviews": "Reviews",
       "billing": "Fees",
       "viewStore": "View shop",
-      "jobs": "Job board"
+      "jobs": "Job board",
+      "customers": "My customers",
+      "quotes": "Quotes",
+      "filings": "Permit filing",
+      "plan": "Pro plan"
     },
     "status": {
       "pending": "Documents under review: we verify within 1-3 business days. You can edit your storefront meanwhile.",
@@ -266,7 +270,11 @@
     "commentAuth": "Only verified installers and the job owner can comment",
     "tooMany": "Too many comments. Please try again tomorrow.",
     "peaVendorCode": "A PEA registration number is P followed by 5 digits, e.g. P00393",
-    "meaVendorCode": "An MEA registration number is 5 digits, e.g. 00665"
+    "meaVendorCode": "An MEA registration number is 5 digits, e.g. 00665",
+    "planLimit": "You reached this month's Free plan limit. Upgrade to Pro on the plan page.",
+    "items": "Add at least one line with a price.",
+    "kwp": "System size (kWp) is not valid.",
+    "pendingPayment": "A transfer is already waiting to be checked."
   },
   "km": "{km} km",
   "board": {
