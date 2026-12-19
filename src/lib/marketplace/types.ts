@@ -44,6 +44,9 @@ export type InstallerRow = {
   accepting_leads: boolean;
   rating_avg: number;
   review_count: number;
+  /** JDSOLAR Pro plan (migration 011). Absent before the migration runs. */
+  plan?: "free" | "pro";
+  plan_until?: string | null;
   created_at: string;
 };
 

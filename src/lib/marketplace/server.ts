@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { MARKET, detectProvince, leadFeeFor } from "./config";
 import { type LatLng, haversineKm, nearestProvince, pointOf } from "./geo";
 import type { InstallerRow, MarketLeadRow } from "./types";
+import { activePlan } from "@/lib/saas/plans";
 import { staffEvent } from "@/lib/staff/run";
 
 export const DOCS_BUCKET = "installer-docs";
@@ -90,11 +91,15 @@ type Candidate = Pick<
   | "review_count"
   | "lead_fee_thb"
   | "logo_path"
+  | "plan"
+  | "plan_until"
 >;
 export type NearbyInstaller = Candidate & { distanceKm: number | null; covers: boolean };
 
-const CANDIDATE_COLS =
+const BASE_CANDIDATE_COLS =
   "id, slug, business_name, province, service_provinces, base_lat, base_lng, service_radius_km, rating_avg, review_count, lead_fee_thb, logo_path";
+/** plan / plan_until come from migration 011 (JDSOLAR Pro). */
+const CANDIDATE_COLS = `${BASE_CANDIDATE_COLS}, plan, plan_until`;
 
 /** Does this installer cover a job at `point` in `province`? (serves the province, or the job is within their radius) */
 function covers(c: Candidate, province: string | null, distanceKm: number | null) {
@@ -122,16 +127,24 @@ export function rankInstallers(
     // 15 km bands: inside a band, the better-rated installer comes first.
     const da = a.distanceKm == null ? 1e9 : Math.floor(a.distanceKm / 15);
     const db_ = b.distanceKm == null ? 1e9 : Math.floor(b.distanceKm / 15);
-    return da - db_ || Number(b.rating_avg) - Number(a.rating_avg) || b.review_count - a.review_count;
+    // JDSOLAR Pro Business installers go first inside a band, then rating.
+    const pa = activePlan(a).priorityLeads ? 0 : 1;
+    const pb = activePlan(b).priorityLeads ? 0 : 1;
+    return da - db_ || pa - pb || Number(b.rating_avg) - Number(a.rating_avg) || b.review_count - a.review_count;
   });
   return filtered.slice(0, opts.limit ?? 20);
 }
 
 export async function loadCandidates(db: SupabaseClient, acceptingOnly = false): Promise<Candidate[]> {
-  let q = db.from("installers").select(CANDIDATE_COLS).eq("status", "verified");
-  if (acceptingOnly) q = q.eq("accepting_leads", true);
-  const { data } = await q.limit(2000);
-  return (data ?? []) as Candidate[];
+  const run = (cols: string) => {
+    let q = db.from("installers").select(cols).eq("status", "verified");
+    if (acceptingOnly) q = q.eq("accepting_leads", true);
+    return q.limit(2000);
+  };
+  let { data, error } = await run(CANDIDATE_COLS);
+  // Before migration 011 runs the plan columns do not exist; match without them.
+  if (error) ({ data, error } = await run(BASE_CANDIDATE_COLS));
+  return (data ?? []) as unknown as Candidate[];
 }
 
 /**

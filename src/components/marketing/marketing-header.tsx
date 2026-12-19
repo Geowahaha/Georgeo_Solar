@@ -9,7 +9,7 @@ export async function MarketingHeader() {
   const nav = [
     { href: "/market", label: tm("navMarket") },
     { href: "/installers", label: tm("nav") },
-    { href: "/partner/join", label: tm("home.forPros") },
+    { href: "/pro", label: tm("home.forPros") },
     { href: "/projects", label: t("projects") },
     { href: "/login", label: t("account") },
   ];
