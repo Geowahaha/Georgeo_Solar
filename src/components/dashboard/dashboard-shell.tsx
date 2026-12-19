@@ -1,11 +1,12 @@
 import { Link } from "@/i18n/navigation";
-import { Bot, FileText, LayoutDashboard, Map, Network, Sun, Wrench } from "lucide-react";
+import { Bot, Building2, FileText, LayoutDashboard, Map, Network, Sun, Wrench } from "lucide-react";
 
 const links = [
   { href: "/dashboard/staff", label: "AI staff", icon: Bot },
   { href: "/dashboard", label: "Leads", icon: LayoutDashboard },
   { href: "/dashboard/map", label: "Map", icon: Map },
   { href: "/dashboard/subsidy", label: "Subsidy quotes", icon: FileText },
+  { href: "/dashboard/business", label: "Business inquiries", icon: Building2 },
   { href: "/dashboard/installers", label: "Installers", icon: Wrench },
   { href: "/dashboard/marketplace", label: "Lead routing & fees", icon: Network },
 ];

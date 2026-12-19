@@ -36,7 +36,7 @@ type Prospect = {
 
 const KIND: Record<ProspectKind, { label: string; hint: string; path: string }> = {
   consumer_post: { label: "คนสนใจติดโซลาร์", hint: "โพสต์สาธารณะ เปิดลิงก์แล้วตอบในโพสต์นั้นเพื่อชวนมาขอใบเสนอราคา", path: "/subsidy" },
-  business: { label: "ธุรกิจ", hint: "ธุรกิจและองค์กรที่น่าจะติดโซลาร์ ติดต่อผ่านช่องทางที่ธุรกิจประกาศไว้", path: "/subsidy" },
+  business: { label: "ธุรกิจ", hint: "ธุรกิจและองค์กรที่น่าจะติดโซลาร์ ติดต่อผ่านช่องทางที่ธุรกิจประกาศไว้", path: "/business" },
   installer: { label: "ร้านช่าง", hint: "ร้านติดตั้งที่ควรชวนมาสมัครเป็นผู้ติดตั้งบนแพลตฟอร์ม", path: "/partner/join" },
 };
 const STATUS = { new: "รอตรวจ", published: "ขึ้นเว็บแล้ว", contacted: "ติดต่อแล้ว", dismissed: "ข้าม" } as const;
