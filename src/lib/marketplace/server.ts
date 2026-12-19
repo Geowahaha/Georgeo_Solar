@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceRoleClient } from "@/lib/supabase/service-role";
 import { createClient } from "@/lib/supabase/server";
-import { MARKET, detectProvince, leadFeeFor } from "./config";
+import { MARKET, detectProvince, leadFeeFor, offerHoursFor } from "./config";
 import { type LatLng, haversineKm, nearestProvince, pointOf } from "./geo";
 import type { InstallerRow, MarketLeadRow } from "./types";
 import { activePlan } from "@/lib/saas/plans";
@@ -194,12 +194,13 @@ export async function routeLead(db: SupabaseClient, leadId: string, onlyInstalle
   }
   if (chosen.length === 0) return 0;
 
-  const expires = new Date(Date.now() + MARKET.offerHours * 3600e3).toISOString();
+  // Slow shops lose the lead: hot leads expire fast and the cron offers them to the next shop.
+  const expires = new Date(Date.now() + offerHoursFor(l.ai_grade) * 3600e3).toISOString();
   const { error } = await db.from("lead_offers").insert(
     chosen.map((c) => ({
       lead_id: leadId,
       installer_id: c.id,
-      fee_thb: leadFeeFor(l.size_kw, c.lead_fee_thb),
+      fee_thb: leadFeeFor(l.size_kw, c.lead_fee_thb, l.ai_grade),
       expires_at: expires,
     })),
   );

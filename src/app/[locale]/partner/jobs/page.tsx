@@ -64,7 +64,7 @@ export default async function JobBoardPage({ params, searchParams }: Props) {
         <ul className="mt-6 grid gap-4 md:grid-cols-2">
           {jobs.map((j) => {
             const d = j.details as { roofType?: string | null; roofAreaM2?: number | null; batteryId?: string | null; rightStatus?: string };
-            const fee = leadFeeFor(j.size_kw, inst.lead_fee_thb);
+            const fee = leadFeeFor(j.size_kw, inst.lead_fee_thb, j.grade);
             return (
               <li key={j.id} className={card}>
                 <div className="flex items-start justify-between gap-2">

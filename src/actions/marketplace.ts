@@ -27,6 +27,7 @@ import {
   routeLead,
 } from "@/lib/marketplace/server";
 import type { LeadOfferRow } from "@/lib/marketplace/types";
+import { bookCommission, walletBalance, walletCharge, walletRefund } from "@/lib/marketplace/wallet";
 
 export type ActionState = { ok: true; message?: string; slug?: string } | { ok: false; code: string };
 
@@ -341,16 +342,26 @@ export async function acceptOfferAction(_prev: ActionState | null, fd: FormData)
     .not("status", "in", "(offered,declined,expired)");
   if ((takers ?? 0) >= MARKET.maxInstallersPerLead) return { ok: false, code: "full" };
 
-  const { error } = await db
+  // Prepaid: the fee comes out of the wallet first; no balance, no lead.
+  const fee = Number(offer.fee_thb);
+  const paid = fee > 0 && (await walletCharge(db, installer.id, "lead_fee", fee, offer.id, "accept lead"));
+  if (fee > 0 && !paid && MARKET.wallet.prepaidOnly) return { ok: false, code: "topUp" };
+  const now = new Date().toISOString();
+  const { data: updated, error } = await db
     .from("lead_offers")
     .update({
       status: "accepted",
-      accepted_at: new Date().toISOString(),
-      fee_status: Number(offer.fee_thb) > 0 ? "due" : "none",
+      accepted_at: now,
+      fee_status: fee > 0 ? (paid ? "paid" : "due") : "none",
+      ...(paid ? { fee_paid_at: now, payment_ref: "wallet" } : {}),
     })
     .eq("id", offer.id)
-    .eq("status", "offered"); // no double-accept
-  if (error) return { ok: false, code: "server" };
+    .eq("status", "offered") // no double-accept
+    .select("id");
+  if (error || !updated?.length) {
+    if (paid) await walletRefund(db, installer.id, fee, offer.id, "accept failed");
+    return { ok: false, code: error ? "server" : "notOpen" };
+  }
   revalidatePath("/partner");
   // Server-side redirect: the accept button disappears from the list once the page revalidates.
   redirect({ href: `/partner/leads/${offer.id}`, locale: await getLocale() });
@@ -372,7 +383,7 @@ export async function claimJobAction(_prev: ActionState | null, fd: FormData): P
   const leadId = clean(fd.get("leadId"));
   const { data: lead } = await db
     .from("market_leads")
-    .select("id, status, on_job_board, size_kw, lead_offers(installer_id, status)")
+    .select("id, status, on_job_board, size_kw, ai_grade, lead_offers(installer_id, status)")
     .eq("id", leadId)
     .maybeSingle();
   if (!lead || lead.status !== "open" || !lead.on_job_board) return { ok: false, code: "notOpen" };
@@ -382,7 +393,8 @@ export async function claimJobAction(_prev: ActionState | null, fd: FormData): P
     return { ok: false, code: "full" };
   }
 
-  const fee = leadFeeFor(lead.size_kw, inst.lead_fee_thb);
+  const fee = leadFeeFor(lead.size_kw, inst.lead_fee_thb, lead.ai_grade as string | null);
+  if (fee > 0 && MARKET.wallet.prepaidOnly && (await walletBalance(db, inst.id)) < fee) return { ok: false, code: "topUp" };
   const { data: offer, error } = await db
     .from("lead_offers")
     .insert({
@@ -396,6 +408,15 @@ export async function claimJobAction(_prev: ActionState | null, fd: FormData): P
     .select("id")
     .single();
   if (error || !offer) return { ok: false, code: error?.code === "23505" ? "notOpen" : "server" };
+  if (fee > 0) {
+    if (await walletCharge(db, inst.id, "lead_fee", fee, offer.id, "job board")) {
+      await db.from("lead_offers").update({ fee_status: "paid", fee_paid_at: new Date().toISOString(), payment_ref: "wallet" }).eq("id", offer.id);
+    } else if (MARKET.wallet.prepaidOnly) {
+      // Balance changed between the check and the charge: undo the pickup.
+      await db.from("lead_offers").delete().eq("id", offer.id);
+      return { ok: false, code: "topUp" };
+    }
+  }
   revalidatePath("/partner");
   redirect({ href: `/partner/leads/${offer.id}`, locale: await getLocale() });
   return { ok: true };
@@ -444,6 +465,8 @@ export async function updateOfferStatusAction(_prev: ActionState | null, fd: For
   }
   const { error } = await db.from("lead_offers").update(update).eq("id", offer.id);
   if (error) return { ok: false, code: "server" };
+  // Commission due: take it from the wallet now if the balance covers it.
+  if (update.commission_status === "due" && value) await bookCommission(db, offer.id, Number(value));
   revalidatePath(`/partner/leads/${offer.id}`);
   revalidatePath("/partner");
   return { ok: true };

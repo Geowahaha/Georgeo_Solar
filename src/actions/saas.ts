@@ -13,6 +13,7 @@ import { FILING_FILE_KINDS, extendPlan, filingPrice, priceFor, type PaidPlanId }
 import { computeInstallerQuote, quoteItemSchema } from "@/lib/saas/quote";
 import { CUSTOMER_STAGES, currentInstaller, nextQuoteNo, underLimit, usageOf } from "@/lib/saas/server";
 import { closeTasks, notify, openTask } from "@/lib/staff/core";
+import { bookCommission, settleDues, walletCharge } from "@/lib/marketplace/wallet";
 
 const clean = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
 const optional = (v: FormDataEntryValue | null, max = 200) => clean(v).slice(0, max) || null;
@@ -179,7 +180,7 @@ export async function saveQuoteAction(_prev: ActionState | null, fd: FormData): 
   const customerId = clean(fd.get("customerId"));
   const { data: customer } = await me.db
     .from("installer_customers")
-    .select("id, stage")
+    .select("id, stage, lead_offer_id")
     .eq("id", customerId)
     .eq("installer_id", me.inst.id)
     .maybeSingle();
@@ -241,6 +242,8 @@ export async function saveQuoteAction(_prev: ActionState | null, fd: FormData): 
           ...row,
           installer_id: me.inst.id,
           customer_id: customer.id,
+          // Marketplace customer: the quote is tied to the lead, so acceptance books the commission.
+          lead_offer_id: customer.lead_offer_id ?? null,
           quote_no: await nextQuoteNo(me.db, me.inst.id),
           token: randomBytes(18).toString("base64url"),
         })
@@ -272,16 +275,24 @@ export async function answerQuoteAction(_prev: ActionState | null, fd: FormData)
   if (answer === "accepted" && name.length < 2) return { ok: false, code: "fullName" };
   const { data: q } = await db
     .from("installer_quotes")
-    .select("id, status, valid_until, customer_id, installer_id")
+    .select("id, status, valid_until, customer_id, installer_id, lead_offer_id, totals")
     .eq("token", token)
     .maybeSingle();
   if (!q) return { ok: false, code: "notFound" };
   if (q.status === "accepted") return { ok: false, code: "already" };
   if (q.valid_until && new Date(`${q.valid_until}T23:59:59+07:00`) < new Date()) return { ok: false, code: "expired" };
-  await db
+  const { data: changed } = await db
     .from("installer_quotes")
     .update({ status: answer, answered_at: new Date().toISOString(), answered_name: name || null })
-    .eq("id", q.id);
+    .eq("id", q.id)
+    .neq("status", "accepted") // a double click must not book twice
+    .select("id");
+  if (!changed?.length) return { ok: false, code: "already" };
+  if (answer === "accepted" && q.lead_offer_id) {
+    // Marketplace job won through our quote link: the deal value is the quote total, no self-reporting.
+    const total = Number((q.totals as { total?: number } | null)?.total ?? 0);
+    if (total > 0) await bookCommission(db, q.lead_offer_id as string, total, { markWon: true }).catch((e) => console.error("[wallet] commission:", e));
+  }
   if (answer === "accepted") {
     await db.from("installer_customers").update({ stage: "won" }).eq("id", q.customer_id).in("stage", ["new", "contacted", "site_visit", "quoted"]);
   }
@@ -562,6 +573,8 @@ export async function updateFilingAction(fd: FormData): Promise<void> {
   }
   if (["due", "paid", "waived"].includes(feeStatus) && feeStatus !== cur.fee_status && !update.fee_status) update.fee_status = feeStatus;
   await db.from("permit_orders").update(update).eq("id", id);
+  // Fee just fell due: take it from the installer's wallet if it covers it.
+  if (update.fee_status === "due" && cur.installer_id) await settleDues(db, cur.installer_id as string);
   if (update.status && ["approved", "rejected", "cancelled"].includes(String(update.status))) await closeTasks(db, "permit_filing", id, user.id);
   if (update.fee_status === "paid" || update.fee_status === "waived") {
     // Close the "confirm transfer" task once nothing reported is left unpaid for this installer.
@@ -586,4 +599,27 @@ export async function updateFilingAction(fd: FormData): Promise<void> {
     });
   }
   revalidatePath("/dashboard/filings");
+}
+
+/** Pay for JDSOLAR Pro straight from the wallet: no transfer, no admin, the plan starts now. */
+export async function payPlanFromWalletAction(_prev: ActionState | null, fd: FormData): Promise<ActionState> {
+  const me = await currentInstaller();
+  if (!me) return { ok: false, code: "login" };
+  const months = Number(fd.get("months")) === 12 ? 12 : 1;
+  const amount = priceFor("pro", months);
+  const { data: pay, error } = await me.db
+    .from("subscription_payments")
+    .insert({ installer_id: me.inst.id, plan: "pro", months, amount_thb: amount, payment_ref: "wallet", status: "pending" })
+    .select("id")
+    .single();
+  if (error || !pay) return { ok: false, code: "server" };
+  if (!(await walletCharge(me.db, me.inst.id, "subscription", amount, pay.id as string, `pro ${months}m`))) {
+    await me.db.from("subscription_payments").delete().eq("id", pay.id);
+    return { ok: false, code: "topUp" };
+  }
+  const keep = me.inst.plan === "pro" ? me.inst.plan_until ?? null : null;
+  await me.db.from("subscription_payments").update({ status: "paid", decided_at: new Date().toISOString() }).eq("id", pay.id);
+  await me.db.from("installers").update({ plan: "pro", plan_until: extendPlan(keep, months) }).eq("id", me.inst.id);
+  revalidatePath("/partner/plan");
+  return { ok: true };
 }

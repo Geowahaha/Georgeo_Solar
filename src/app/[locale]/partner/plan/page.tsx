@@ -1,9 +1,11 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Check } from "lucide-react";
-import { redirect } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { PartnerNav } from "@/components/marketplace/partner-nav";
 import { card } from "@/components/marketplace/ui";
 import { PlanPayForm } from "@/components/saas/forms";
+import { PlanWalletForm } from "@/components/marketplace/wallet-forms";
+import { walletBalance } from "@/lib/marketplace/wallet";
 import { MARKET } from "@/lib/marketplace/config";
 import { dateTime, thb } from "@/lib/marketplace/format";
 import { PLANS } from "@/lib/saas/plans";
@@ -18,9 +20,11 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
   const me = await currentInstaller();
   if (!me) redirect({ href: "/partner/join", locale });
   const { db, inst, plan } = me!;
-  const [usage, { data: payments }] = await Promise.all([
+  const tw = await getTranslations("Market.wallet");
+  const [usage, { data: payments }, balance] = await Promise.all([
     usageOf(db, inst.id),
     db.from("subscription_payments").select("id, plan, months, amount_thb, payment_ref, status, reported_at").eq("installer_id", inst.id).order("reported_at", { ascending: false }).limit(24),
+    walletBalance(db, inst.id),
   ]);
   const limit = (n: number | null) => (n == null ? t("plan.unlimited") : String(n));
   const pro = PLANS.pro;
@@ -67,9 +71,16 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
                 ))}
               </ul>
               {id === "pro" ? (
-                <div className="mt-5 border-t border-white/10 pt-4">
-                  <p className="mb-3 text-xs text-neutral-400">{t("plan.payTo", { id: MARKET.payment.promptPayId, name: MARKET.payment.accountName })}</p>
-                  <PlanPayForm plan="pro" monthly={pro.monthlyThb} yearly={pro.yearlyThb} locale={locale} />
+                <div className="mt-5 space-y-3 border-t border-white/10 pt-4">
+                  <PlanWalletForm monthly={pro.monthlyThb} yearly={pro.yearlyThb} balance={balance} locale={locale} />
+                  <Link href="/partner/billing" className="block text-center text-xs text-amber-300 underline">
+                    {tw("topUpLink")}
+                  </Link>
+                  <details className="text-xs text-neutral-400">
+                    <summary className="cursor-pointer">{tw("orTransfer")}</summary>
+                    <p className="my-3">{t("plan.payTo", { id: MARKET.payment.promptPayId, name: MARKET.payment.accountName })}</p>
+                    <PlanPayForm plan="pro" monthly={pro.monthlyThb} yearly={pro.yearlyThb} locale={locale} />
+                  </details>
                 </div>
               ) : null}
             </div>

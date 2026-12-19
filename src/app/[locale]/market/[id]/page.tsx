@@ -73,7 +73,7 @@ export default async function JobPage({ params, searchParams }: Props) {
   const myOffer = mine as { id: string; status: string } | null;
   const closed = !job.on_job_board;
   const canComment = isOwner || inst?.status === "verified";
-  const fee = leadFeeFor(job.size_kw, inst?.lead_fee_thb);
+  const fee = leadFeeFor(job.size_kw, inst?.lead_fee_thb, job.grade);
 
   return (
     <div className="flex min-h-screen flex-col bg-black text-white">
