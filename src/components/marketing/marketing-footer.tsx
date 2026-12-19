@@ -1,11 +1,16 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import { Concierge } from "@/components/staff/concierge";
 
 export async function MarketingFooter() {
   const t = await getTranslations("Footer");
   const th = await getTranslations("Header");
+  const tm = await getTranslations("Market");
   const links = [
-    { href: "/quote", label: th("order") },
+    { href: "/subsidy", label: th("subsidy") },
+    { href: "/market", label: tm("navMarket") },
+    { href: "/installers", label: tm("nav") },
+    { href: "/partner/join", label: tm("home.forPros") },
     { href: "/projects", label: th("projects") },
     { href: "/login", label: th("account") },
   ];
@@ -35,6 +40,7 @@ export async function MarketingFooter() {
           {t("copyright", { year })}
         </p>
       </div>
+      <Concierge />
     </footer>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Anuphan, Geist, Geist_Mono } from "next/font/google";
 import { hasLocale } from "next-intl";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
@@ -16,6 +16,13 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+// Thai text: Geist has no Thai glyphs, so Thai falls through to Anuphan.
+const anuphan = Anuphan({
+  variable: "--font-thai",
+  subsets: ["thai"],
+  display: "swap",
 });
 
 type Props = {
@@ -61,7 +68,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <html
       lang={locale}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${anuphan.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-black font-sans text-white antialiased">
         <NextIntlClientProvider messages={messages}>

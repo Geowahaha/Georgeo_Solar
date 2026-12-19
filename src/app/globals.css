@@ -8,7 +8,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), var(--font-thai), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -69,4 +69,20 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .roof-pin__pulse, .locate-btn, .roof-card { animation: none; }
+}
+
+/* ---- AI concierge typing dots ---- */
+.concierge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.6);
+  animation: concierge-bounce 1s ease-in-out infinite;
+}
+@keyframes concierge-bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .concierge-dot { animation: none; }
 }
