@@ -64,11 +64,12 @@ export async function markNotificationsReadAction(): Promise<void> {
 export async function setProspectStatusAction(fd: FormData): Promise<void> {
   const { user, db } = await admin();
   const status = s(fd, "status");
-  if (!["new", "contacted", "dismissed"].includes(status)) return;
+  if (!["new", "published", "contacted", "dismissed"].includes(status)) return;
   await db
     .from("prospects")
     .update({
       status,
+      published_at: status === "published" ? new Date().toISOString() : null,
       note: s(fd, "note").slice(0, 500) || null,
       decided_at: status === "new" ? null : new Date().toISOString(),
       decided_by: status === "new" ? null : user.id,
@@ -76,4 +77,6 @@ export async function setProspectStatusAction(fd: FormData): Promise<void> {
     .eq("id", s(fd, "prospectId"));
   revalidatePath("/dashboard/staff/prospects");
   revalidatePath("/dashboard/staff");
+  revalidatePath("/market");
+  revalidatePath("/installers");
 }

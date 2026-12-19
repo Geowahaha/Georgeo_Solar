@@ -260,6 +260,11 @@ export async function updateStorefrontAction(_prev: ActionState | null, fd: Form
       await db.from("installer_photos").insert({ installer_id: inst.id, storage_path: path });
     }
 
+    // A changed PEA/MEA code has not been checked yet: the utility badge comes off until an admin re-checks it.
+    const u = update as { pea_vendor_code?: string | null; mea_vendor_code?: string | null; utility_verified_at?: null };
+    if ((u.pea_vendor_code ?? null) !== (inst.pea_vendor_code ?? null) || (u.mea_vendor_code ?? null) !== (inst.mea_vendor_code ?? null)) {
+      u.utility_verified_at = null;
+    }
     const { error } = await db.from("installers").update(update).eq("id", inst.id);
     if (error) {
       console.error("installers update:", error.message);

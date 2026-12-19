@@ -26,7 +26,7 @@ type Prospect = {
   fit_score: number;
   reason: string | null;
   draft_message: string | null;
-  status: "new" | "contacted" | "dismissed";
+  status: "new" | "published" | "contacted" | "dismissed";
   found_at: string;
 };
 
@@ -35,7 +35,8 @@ const KIND: Record<ProspectKind, { label: string; hint: string; path: string }> 
   business: { label: "ธุรกิจ", hint: "ธุรกิจและองค์กรที่น่าจะติดโซลาร์ ติดต่อผ่านช่องทางที่ธุรกิจประกาศไว้", path: "/subsidy" },
   installer: { label: "ร้านช่าง", hint: "ร้านติดตั้งที่ควรชวนมาสมัครเป็นผู้ติดตั้งบนแพลตฟอร์ม", path: "/partner/join" },
 };
-const STATUS = { new: "รอตรวจ", contacted: "ติดต่อแล้ว", dismissed: "ข้าม" } as const;
+const STATUS = { new: "รอตรวจ", published: "ขึ้นเว็บแล้ว", contacted: "ติดต่อแล้ว", dismissed: "ข้าม" } as const;
+const ACTION = { published: "เผยแพร่ขึ้นเว็บ", contacted: "ติดต่อแล้ว", dismissed: "ข้าม", new: "ย้ายกลับไปรอตรวจ" } as const;
 
 const panel = "rounded-2xl border border-slate-800 bg-slate-900/60";
 const btn = "rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800";
@@ -68,7 +69,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
     );
   }
   const kind = (PROSPECT_KINDS as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as ProspectKind) : null;
-  const status = sp.status === "contacted" || sp.status === "dismissed" ? sp.status : "new";
+  const status = sp.status === "published" || sp.status === "contacted" || sp.status === "dismissed" ? sp.status : "new";
 
   let q = db.from("prospects").select("*").eq("status", status).order("fit_score", { ascending: false }).order("found_at", { ascending: false }).limit(100);
   if (kind) q = q.eq("kind", kind);
@@ -135,7 +136,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
           </Link>
         ))}
         <span className="mx-1 h-4 w-px bg-slate-700" />
-        {(["new", "contacted", "dismissed"] as const).map((s) => (
+        {(["new", "published", "contacted", "dismissed"] as const).map((s) => (
           <Link key={s} href={href(kind, s)} className={tab(status === s)}>
             {STATUS[s]} {n(kind, s)}
           </Link>
@@ -187,17 +188,19 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
                     </a>
                   )}
                   {p.draft_message && <CopyText text={invite} />}
-                  {(["contacted", "dismissed", "new"] as const)
+                  {(["published", "contacted", "dismissed", "new"] as const)
                     .filter((s) => s !== p.status)
                     .map((s) => (
                       <form key={s} action={setProspectStatusAction}>
                         <input type="hidden" name="prospectId" value={p.id} />
                         <input type="hidden" name="status" value={s} />
-                        <button className={btn}>{s === "contacted" ? "ติดต่อแล้ว" : s === "dismissed" ? "ข้าม" : "ย้ายกลับไปรอตรวจ"}</button>
+                        <button className={s === "published" ? `${btn} border-cyan-400/50 text-cyan-200` : btn}>{ACTION[s]}</button>
                       </form>
                     ))}
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">{KIND[p.kind].hint}</p>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  {KIND[p.kind].hint} {p.kind === "installer" ? "เผยแพร่แล้วจะขึ้นที่หน้าช่าง แบบไม่มีป้ายยืนยัน" : "เผยแพร่แล้วจะขึ้นที่หน้าตลาดงาน แท็บสัญญาณจากทั่วเน็ต ลิงก์ต้นทางเปิดได้เฉพาะช่างที่ยืนยันแล้ว"}
+                </p>
               </li>
             );
           })}

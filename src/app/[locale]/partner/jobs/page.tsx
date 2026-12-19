@@ -3,6 +3,7 @@ import { MapPin } from "lucide-react";
 import { redirect } from "@/i18n/navigation";
 import { ClaimJobButton } from "@/components/marketplace/partner-forms";
 import { PartnerNav } from "@/components/marketplace/partner-nav";
+import { QualityChip } from "@/components/marketplace/quality-chip";
 import { ProvinceSelect } from "@/components/marketplace/province-select";
 import { card, field, ghostBtn } from "@/components/marketplace/ui";
 import { MARKET, isProvince, leadFeeFor, provinceLabel } from "@/lib/marketplace/config";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; province?: string; km?: string }>;
+  searchParams: Promise<{ q?: string; province?: string; km?: string; grade?: string; sort?: string }>;
 };
 
 export default async function JobBoardPage({ params, searchParams }: Props) {
@@ -29,17 +30,29 @@ export default async function JobBoardPage({ params, searchParams }: Props) {
   const province = sp.province && isProvince(sp.province) ? sp.province : "";
   const km = Number(sp.km) > 0 ? Number(sp.km) : undefined;
   const q = (sp.q ?? "").slice(0, 80);
-  const jobs = await jobBoard(db!, inst, { q, province, maxKm: km });
+  const grade = sp.grade === "hot" || sp.grade === "warm" || sp.grade === "cold" ? sp.grade : undefined;
+  const sort = sp.sort === "quality" ? "quality" : "near";
+  const jobs = await jobBoard(db!, inst, { q, province, maxKm: km, grade, sort });
 
   return (
     <>
       <PartnerNav installer={inst} active="jobs" />
       <h2 className="text-lg font-semibold">{t("board.title")}</h2>
       <p className="mt-1 text-sm text-neutral-400">{t("board.hint", { max: MARKET.maxInstallersPerLead })}</p>
-      <form method="get" className="mt-4 grid gap-2 sm:grid-cols-[1fr_220px_140px_auto]">
+      <form method="get" className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_190px_110px_150px_150px_auto]">
         <input name="q" defaultValue={q} placeholder={t("board.search")} className={field} />
         <ProvinceSelect name="province" locale={locale} placeholder={t("board.anyProvince")} defaultValue={province} className={field} />
         <input name="km" type="number" min={1} defaultValue={km ?? ""} placeholder={t("board.maxKm")} className={field} />
+        <select name="grade" defaultValue={grade ?? ""} className={field} aria-label={t("quality.label")}>
+          <option value="">{t("mk.allQuality")}</option>
+          <option value="hot">{t("quality.hot")}</option>
+          <option value="warm">{t("quality.warm")}</option>
+          <option value="cold">{t("quality.cold")}</option>
+        </select>
+        <select name="sort" defaultValue={sort} className={field} aria-label={t("mk.sortLabel")}>
+          <option value="near">{t("mk.sortNear")}</option>
+          <option value="quality">{t("mk.sortQuality")}</option>
+        </select>
         <button type="submit" className={ghostBtn}>
           {t("directory.search")}
         </button>
@@ -65,7 +78,10 @@ export default async function JobBoardPage({ params, searchParams }: Props) {
                       </p>
                     ) : null}
                   </div>
-                  <span className="text-xs text-neutral-500">{t("board.slots", { taken: j.takenBy, max: MARKET.maxInstallersPerLead })}</span>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <QualityChip grade={j.grade} score={j.score} />
+                    <span className="text-xs text-neutral-500">{t("board.slots", { taken: j.takenBy, max: MARKET.maxInstallersPerLead })}</span>
+                  </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                   {j.budget_thb ? <span className="rounded-full bg-white/5 px-2 py-0.5">{thb(j.budget_thb, locale)}</span> : null}

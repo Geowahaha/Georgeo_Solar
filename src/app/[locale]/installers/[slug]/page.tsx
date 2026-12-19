@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BadgeCheck, CheckCircle2, Globe, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Globe, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { RequestQuoteForm } from "@/components/marketplace/request-quote-form";
 import { Stars } from "@/components/marketplace/stars";
+import { TrustBadges } from "@/components/marketplace/trust-badges";
 import { card } from "@/components/marketplace/ui";
 import { provinceLabel } from "@/lib/marketplace/config";
 import { getSessionUser, marketDb, publicImageUrl } from "@/lib/marketplace/server";
@@ -74,8 +75,9 @@ export default async function StorefrontPage({ params }: Props) {
     { ok: true, label: t("store.credCompany") },
     { ok: Boolean(i.engineer_license_no), label: t("store.credEngineer") },
     { ok: true, label: t("store.credIdentity") },
-    { ok: Boolean(i.pea_vendor_code), label: `${t("store.credPea")}${i.pea_vendor_code ? `: ${i.pea_vendor_code}` : ""}` },
-    { ok: Boolean(i.mea_vendor_code), label: `${t("store.credMea")}${i.mea_vendor_code ? `: ${i.mea_vendor_code}` : ""}` },
+    // PEA/MEA: only a code an admin checked against the utility's list counts.
+    { ok: Boolean(i.utility_verified_at && i.pea_vendor_code), label: `${t("store.credPea")}: ${i.pea_vendor_code}` },
+    { ok: Boolean(i.utility_verified_at && i.mea_vendor_code), label: `${t("store.credMea")}: ${i.mea_vendor_code}` },
   ].filter((c) => c.ok);
 
   return (
@@ -97,15 +99,11 @@ export default async function StorefrontPage({ params }: Props) {
               {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : i.business_name.slice(0, 1)}
             </div>
             <div className="pb-1">
-              <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold sm:text-3xl">
-                {i.business_name}
-                {i.status === "verified" ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
-                    <BadgeCheck className="h-4 w-4" /> {t("verified")}
-                  </span>
-                ) : null}
-              </h1>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-400">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{i.business_name}</h1>
+              <div className="mt-2">
+                <TrustBadges i={i} showUnverified />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-400">
                 <span className="flex items-center gap-1.5">
                   <Stars value={Number(i.rating_avg)} />
                   {Number(i.rating_avg) > 0 ? <b className="text-white">{Number(i.rating_avg).toFixed(1)}</b> : null}

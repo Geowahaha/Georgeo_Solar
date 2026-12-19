@@ -120,7 +120,7 @@ Supabase variables the pages show "opening soon" and quotes keep using the R2 fa
 5. Matching: an installer covers a job when they serve its province or the job is inside their service radius
    (distance from the shop pin, or the province centre when there is no pin). Nearest first, rating breaks ties.
 
-## AI staff (migrations 005 and 006)
+## AI staff (migrations 005 to 007)
 
 Seven staff members run the marketplace: concierge chat, lead desk, installer verification,
 moderation, collections, a daily brief and a prospecting scout. Control center: `/dashboard/staff` (admin only).
@@ -159,3 +159,11 @@ details the business publishes are kept, and mobile numbers and personal mailbox
 (gmail, hotmail ...) are dropped in code. Check each site's terms before posting an invitation there.
 
 The Worker entry is `worker-entry.mjs` (wraps `.open-next/worker.js` and adds the cron handler).
+
+### Trust badges, lead quality and public signals (migration 007)
+
+Run `supabase/migrations/007_trust_badges_and_radar.sql` after 006.
+
+- **Two badges.** "Verified by JDSOLAR" shows when an installer's status is `verified`. "Registered with PEA / MEA" (with the code) shows only after an admin checks the installer's code against the utility's own list and presses "Code checked: show badge" on `/dashboard/installers/[id]`. A code the installer typed gives no badge, and the badge comes off by itself when the installer changes a code. Installers that passed nothing get no badge.
+- **Lead quality.** Each job on `/market` and `/partner/jobs` shows the grade and score the leads staff gave it, with filters for grade, size and province and a quality sort.
+- **Publishing the scout's finds.** On `/dashboard/staff/prospects` an admin presses "เผยแพร่ขึ้นเว็บ". Consumer posts and businesses appear under the "signals" tab on `/market`; only verified installers and admins get the source link and the drafted invitation. Installer listings appear on `/installers` as unverified, with no badge and no summary, and an invitation to apply. Nothing is public until an admin publishes it.

@@ -2,7 +2,7 @@ import type { VerifyReview } from "@/lib/staff/jobs/verify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
-import { setInstallerFeeAction, setInstallerStatusAction, setReviewStatusAction } from "@/actions/marketplace-admin";
+import { setInstallerFeeAction, setInstallerStatusAction, setReviewStatusAction, setUtilityVerifiedAction } from "@/actions/marketplace-admin";
 import { leadFeeFor } from "@/lib/marketplace/config";
 import { DOCS_BUCKET, marketDb, outstandingBalance } from "@/lib/marketplace/server";
 import type { InstallerRow, ReviewRow } from "@/lib/marketplace/types";
@@ -174,6 +174,36 @@ export default async function AdminInstallerPage({ params }: { params: Promise<{
                 Back to pending
               </button>
             </div>
+          </form>
+          <form action={setUtilityVerifiedAction} className="space-y-2 border-t border-slate-800 pt-4">
+            <input type="hidden" name="installerId" value={i.id} />
+            <h2 className="font-semibold">PEA / MEA registration badge</h2>
+            {i.pea_vendor_code || i.mea_vendor_code ? (
+              <>
+                <p className="text-sm text-slate-300">
+                  {i.pea_vendor_code ? `PEA: ${i.pea_vendor_code}` : ""}
+                  {i.pea_vendor_code && i.mea_vendor_code ? " · " : ""}
+                  {i.mea_vendor_code ? `MEA: ${i.mea_vendor_code}` : ""}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {i.utility_verified_at
+                    ? `Badge is on since ${new Date(i.utility_verified_at).toLocaleDateString("en-GB")}. It comes off by itself if the installer changes a code.`
+                    : "The installer typed this code. Check it against the utility's own list of registered installers before turning the badge on."}
+                </p>
+                <input name="note" placeholder="Where you checked (optional)" defaultValue={i.utility_note ?? ""} className={`${input} w-full`} />
+                {i.utility_verified_at ? (
+                  <button name="verified" value="false" className={`${btn} bg-slate-700`}>
+                    Remove badge
+                  </button>
+                ) : (
+                  <button name="verified" value="true" className={`${btn} bg-sky-500 text-slate-950`}>
+                    Code checked: show badge
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-slate-500">No PEA or MEA vendor code on file. The installer adds it in their profile; there is no badge without a code.</p>
+            )}
           </form>
           <form action={setInstallerFeeAction} className="space-y-2">
             <input type="hidden" name="installerId" value={i.id} />

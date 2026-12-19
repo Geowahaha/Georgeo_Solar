@@ -52,6 +52,28 @@ export async function setInstallerStatusAction(fd: FormData): Promise<void> {
   if (data?.slug) revalidatePath(`/installers/${data.slug}`);
 }
 
+/** Admin checked the PEA/MEA vendor code against the utility's own list (or takes the badge away). */
+export async function setUtilityVerifiedAction(fd: FormData): Promise<void> {
+  const { user, db } = await admin();
+  const id = s(fd, "installerId");
+  const on = s(fd, "verified") === "true";
+  const { data: cur } = await db.from("installers").select("slug, pea_vendor_code, mea_vendor_code").eq("id", id).maybeSingle();
+  if (!cur) return;
+  // No badge without a code to point at.
+  if (on && !cur.pea_vendor_code && !cur.mea_vendor_code) return;
+  await db
+    .from("installers")
+    .update({
+      utility_verified_at: on ? new Date().toISOString() : null,
+      utility_verified_by: on ? user.id : null,
+      utility_note: s(fd, "note").slice(0, 300) || null,
+    })
+    .eq("id", id);
+  revalidatePath(`/dashboard/installers/${id}`);
+  revalidatePath("/installers");
+  revalidatePath(`/installers/${cur.slug}`);
+}
+
 export async function setInstallerFeeAction(fd: FormData): Promise<void> {
   const { db } = await admin();
   const raw = s(fd, "leadFee");

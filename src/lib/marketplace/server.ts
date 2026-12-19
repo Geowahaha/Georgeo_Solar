@@ -206,6 +206,8 @@ export type JobCard = {
   distanceKm: number | null;
   firstName: string;
   takenBy: number;
+  grade: "hot" | "warm" | "cold" | null;
+  score: number | null;
 };
 
 /**
@@ -216,23 +218,28 @@ export type JobCard = {
 export async function jobBoard(
   db: SupabaseClient,
   inst: InstallerRow,
-  opts: { q?: string; province?: string; maxKm?: number } = {},
+  opts: { q?: string; province?: string; maxKm?: number; grade?: "hot" | "warm" | "cold"; sort?: "near" | "quality" } = {},
 ): Promise<JobCard[]> {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   let q = db
     .from("market_leads")
-    .select("id, full_name, province, lat, lng, size_kw, budget_thb, source, message, details, created_at, lead_offers(installer_id, status)")
+    .select("id, full_name, province, lat, lng, size_kw, budget_thb, source, message, details, created_at, ai_grade, ai_score, lead_offers(installer_id, status)")
     .eq("status", "open")
     .eq("on_job_board", true)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(500);
   if (opts.province) q = q.eq("province", opts.province);
+  if (opts.grade) q = q.eq("ai_grade", opts.grade);
   const { data } = await q;
   const base = pointOf(inst.base_lat, inst.base_lng, inst.province);
   const needle = opts.q?.trim().toLowerCase();
 
-  type Row = MarketLeadRow & { lead_offers: { installer_id: string; status: string }[] };
+  type Row = MarketLeadRow & {
+    lead_offers: { installer_id: string; status: string }[];
+    ai_grade?: "hot" | "warm" | "cold" | null;
+    ai_score?: number | null;
+  };
   const out: JobCard[] = [];
   for (const r of (data ?? []) as Row[]) {
     if (r.lead_offers.some((o) => o.installer_id === inst.id)) continue;
@@ -259,9 +266,12 @@ export async function jobBoard(
       distanceKm,
       firstName: r.full_name.trim().split(/\s+/)[0] ?? "",
       takenBy: taken,
+      grade: r.ai_grade ?? null,
+      score: r.ai_score ?? null,
     });
   }
   out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+  if (opts.sort === "quality") out.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   return out.slice(0, 100);
 }
 
@@ -343,6 +353,9 @@ export type PublicJob = {
   takenBy: number;
   active: number;
   comments: number;
+  /** Lead quality from the lead desk: hot (ready to buy), warm, cold. Null until scored. */
+  grade: "hot" | "warm" | "cold" | null;
+  score: number | null;
 };
 
 type PublicJobRow = MarketLeadRow & {
@@ -351,7 +364,7 @@ type PublicJobRow = MarketLeadRow & {
 };
 
 const PUBLIC_JOB_COLS =
-  "id, full_name, province, size_kw, budget_thb, source, message, details, created_at, status, on_job_board, lead_offers(status), job_comments(status)";
+  "id, full_name, province, size_kw, budget_thb, source, message, details, created_at, status, on_job_board, ai_grade, ai_score, lead_offers(status), job_comments(status)";
 
 /** Strip everything that identifies the customer: only first name initials, area, spec and price. */
 function toPublicJob(r: PublicJobRow): PublicJob {
@@ -370,11 +383,16 @@ function toPublicJob(r: PublicJobRow): PublicJob {
     takenBy: r.lead_offers.filter((o) => !["offered", "declined", "expired"].includes(o.status)).length,
     active: r.lead_offers.filter((o) => !["declined", "expired"].includes(o.status)).length,
     comments: r.job_comments.filter((c) => c.status === "published").length,
+    grade: (r as { ai_grade?: PublicJob["grade"] }).ai_grade ?? null,
+    score: (r as { ai_score?: number | null }).ai_score ?? null,
   };
 }
 
 /** Public job market: open jobs of the last 30 days, newest first. No contact details. */
-export async function publicJobs(db: SupabaseClient, opts: { province?: string } = {}): Promise<PublicJob[]> {
+export async function publicJobs(
+  db: SupabaseClient,
+  opts: { province?: string; grade?: string; size?: string; sort?: string } = {},
+): Promise<PublicJob[]> {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   let q = db
     .from("market_leads")
@@ -385,8 +403,64 @@ export async function publicJobs(db: SupabaseClient, opts: { province?: string }
     .order("created_at", { ascending: false })
     .limit(120);
   if (opts.province) q = q.eq("province", opts.province);
+  if (opts.grade === "hot" || opts.grade === "warm" || opts.grade === "cold") q = q.eq("ai_grade", opts.grade);
+  if (opts.size === "s") q = q.lt("size_kw", 5);
+  else if (opts.size === "m") q = q.gte("size_kw", 5).lt("size_kw", 10);
+  else if (opts.size === "l") q = q.gte("size_kw", 10);
   const { data } = await q;
-  return ((data ?? []) as unknown as PublicJobRow[]).map(toPublicJob);
+  const jobs = ((data ?? []) as unknown as PublicJobRow[]).map(toPublicJob);
+  if (opts.sort === "quality") jobs.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  else if (opts.sort === "budget") jobs.sort((a, b) => Number(b.budget_thb ?? 0) - Number(a.budget_thb ?? 0));
+  return jobs;
+}
+
+/** What the scout found and an admin chose to publish. */
+export type Signal = {
+  id: string;
+  kind: "consumer_post" | "business" | "installer";
+  title: string;
+  summary: string;
+  province: string | null;
+  fit_score: number;
+  reason: string | null;
+  source_url: string;
+  source_site: string | null;
+  business_name: string | null;
+  business_website: string | null;
+  draft_message: string | null;
+  published_at: string | null;
+};
+
+/**
+ * Published scout finds. `kinds` picks demand signals (consumer_post, business) or unverified
+ * installer listings. Returns [] when the table is missing (migration 006/007 not run yet).
+ */
+export async function publishedSignals(
+  db: SupabaseClient,
+  opts: { kinds: Signal["kind"][]; province?: string; limit?: number },
+): Promise<Signal[]> {
+  let q = db
+    .from("prospects")
+    .select("id, kind, title, summary, province, fit_score, reason, source_url, source_site, business_name, business_website, draft_message, published_at")
+    .eq("status", "published")
+    .in("kind", opts.kinds)
+    .order("fit_score", { ascending: false })
+    .order("published_at", { ascending: false })
+    .limit(opts.limit ?? 60);
+  if (opts.province) q = q.eq("province", opts.province);
+  const { data, error } = await q;
+  if (error) return [];
+  return (data ?? []) as Signal[];
+}
+
+/** Only http(s) URLs found on the web are ever rendered as links. */
+export function safeHttpUrl(raw: string | null | undefined): string | null {
+  try {
+    const u = new URL(raw ?? "");
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** One public job (also after it left the board, so its link keeps working for the owner). */
