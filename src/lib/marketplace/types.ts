@@ -69,6 +69,7 @@ export type MarketLeadRow = {
   details: Record<string, unknown>;
   status: "open" | "closed" | "cancelled";
   on_job_board: boolean;
+  ai_grade?: "hot" | "warm" | "cold" | null;
   created_at: string;
 };
 

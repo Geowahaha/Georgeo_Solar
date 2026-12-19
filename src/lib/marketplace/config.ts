@@ -24,6 +24,31 @@ export const MARKET = {
   creditLimitThb: 5000,
   /** Days to pay a fee after accepting. */
   paymentTermsDays: 7,
+  /**
+   * Lead price multiplier by AI lead grade (hot leads are more likely to buy, so cost more).
+   * Applied on top of the size tier; a per-installer override (installers.lead_fee_thb) wins.
+   */
+  gradeMultiplier: { hot: 1.5, warm: 1, cold: 0.6 } as Record<"hot" | "warm" | "cold", number>,
+  /** Hours an installer has to accept, by grade: hot leads go to the next shop quickly if ignored. */
+  offerHoursByGrade: { hot: 4, warm: 12, cold: 24 } as Record<"hot" | "warm" | "cold", number>,
+  /** Prepaid wallet: fees and commissions are taken from the installer's balance automatically. */
+  wallet: {
+    /** true: a lead can only be accepted when the wallet covers its fee (money first, nothing to chase). */
+    prepaidOnly: true,
+    minTopUpThb: 300,
+    maxTopUpThb: 200000,
+    /** Suggested top-up buttons. */
+    presets: [1000, 3000, 5000, 10000],
+    /**
+     * Automatic slip check (EASYSLIP_API_KEY): the receiver's account name on the slip must contain
+     * one of these (case-insensitive). Empty = never auto-approve, every slip goes to an admin.
+     * PLACEHOLDER: set to the real PromptPay account name, here or in the WALLET_RECEIVER_NAMES
+     * env var (comma separated), which is added to this list.
+     */
+    receiverNameMatch: [] as string[],
+    /** Slips older than this are not auto-approved. */
+    maxSlipAgeHours: 72,
+  },
   /** Where installers pay fees. */
   payment: {
     promptPayId: "0XX-XXX-XXXX",
@@ -52,12 +77,24 @@ export type OfferStatus =
   | "expired"
   | (typeof OFFER_PIPELINE)[number];
 
-export function leadFeeFor(sizeKw: number | null | undefined, override?: number | null): number {
+export type LeadGrade = "hot" | "warm" | "cold";
+
+export function leadFeeFor(
+  sizeKw: number | null | undefined,
+  override?: number | null,
+  grade?: string | null,
+): number {
   if (override != null && Number.isFinite(Number(override))) return Number(override);
   const kw = Number(sizeKw ?? 0);
   let fee: number = MARKET.defaultLeadFeeThb;
   for (const tier of MARKET.feeBySizeKw) if (kw >= tier.minKw) fee = tier.fee;
-  return fee;
+  const m = grade && grade in MARKET.gradeMultiplier ? MARKET.gradeMultiplier[grade as LeadGrade] : 1;
+  // Round to 10 baht so prices look deliberate.
+  return Math.round((fee * m) / 10) * 10;
+}
+
+export function offerHoursFor(grade?: string | null): number {
+  return grade && grade in MARKET.offerHoursByGrade ? MARKET.offerHoursByGrade[grade as LeadGrade] : MARKET.offerHours;
 }
 
 export function commissionFor(dealValueThb: number | null | undefined): number {

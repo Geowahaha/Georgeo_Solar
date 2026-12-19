@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
-import { MARKET, provinceLabel } from "@/lib/marketplace/config";
+import { MARKET, offerHoursFor, provinceLabel } from "@/lib/marketplace/config";
 import { expireStaleOffers, routeLead } from "@/lib/marketplace/server";
 import type { MarketLeadRow } from "@/lib/marketplace/types";
 import { askStructured } from "../ai";
@@ -150,7 +150,7 @@ export async function announceOffers(db: SupabaseClient, leadId?: string): Promi
       installerId: o.installer_id,
       leadId: o.lead_id,
       title: `${hot ? "งานพร้อมซื้อ" : "งานใหม่"}ใกล้คุณ: ${jobLabel(o)}`,
-      body: `มีลูกค้าต้องการติดตั้งโซลาร์ในพื้นที่ของคุณ กดรับงานภายใน ${MARKET.offerHours} ชั่วโมงเพื่อดูเบอร์ติดต่อ งานนี้เสนอให้ช่างไม่เกิน ${MARKET.maxInstallersPerLead} ราย`,
+      body: `มีลูกค้าต้องการติดตั้งโซลาร์ในพื้นที่ของคุณ กดรับงานภายใน ${offerHoursFor(o.market_leads?.ai_grade)} ชั่วโมงเพื่อดูเบอร์ติดต่อ งานนี้เสนอให้ช่างไม่เกิน ${MARKET.maxInstallersPerLead} ราย`,
       link: `/partner/leads/${o.id}`,
       dedupeKey: `offer:${o.id}:new`,
       email: o.installers?.email,

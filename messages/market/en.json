@@ -80,7 +80,7 @@
       "home": "My leads",
       "profile": "Storefront",
       "reviews": "Reviews",
-      "billing": "Fees",
+      "billing": "Wallet & billing",
       "viewStore": "View shop",
       "jobs": "Job board",
       "customers": "My customers",
@@ -274,7 +274,12 @@
     "planLimit": "You reached this month's Free plan limit. Upgrade to Pro on the plan page.",
     "items": "Add at least one line with a price.",
     "kwp": "System size (kWp) is not valid.",
-    "pendingPayment": "A transfer is already waiting to be checked."
+    "pendingPayment": "A transfer is already waiting to be checked.",
+    "topUp": "Not enough in your wallet. Top up on the billing page.",
+    "amount": "Invalid amount (300 to 200,000 THB)",
+    "slip": "Please attach the slip",
+    "duplicateSlip": "This slip was already used",
+    "tooManyPending": "Several slips are already waiting; please wait for our team"
   },
   "km": "{km} km",
   "board": {
@@ -506,5 +511,44 @@
     "website": "Website"
   },
   "navProvinces": "Solar by province",
-  "navBusiness": "For businesses"
+  "navBusiness": "For businesses",
+  "wallet": {
+    "balance": "Wallet balance",
+    "how": "Lead fees, commissions, permit filing and Pro are taken from this balance automatically, so there is nothing to pay one by one. When you top up, anything owed is settled at once.",
+    "topUp": "Top up",
+    "amount": "Amount (THB)",
+    "step1": "Scan the QR with your banking app; the amount is filled in",
+    "step2": "Save the slip after the transfer",
+    "step3": "Upload the slip; we check it and credit your wallet at once",
+    "slip": "Transfer slip (JPG/PNG/WEBP, max 4 MB)",
+    "submit": "Top up {amount}",
+    "noQr": "The PromptPay QR appears once the real PromptPay ID is set",
+    "credited": "Top-up done, your wallet is credited",
+    "pending": "Slip received, our team is checking it",
+    "topupStates": {
+      "pending": "Slip being checked",
+      "rejected": "Slip rejected",
+      "verified": "Credited"
+    },
+    "ledger": "Wallet activity",
+    "noLedger": "No activity yet",
+    "kinds": {
+      "topup": "Top-up",
+      "lead_fee": "Lead fee",
+      "commission": "Commission",
+      "filing_fee": "Permit filing",
+      "subscription": "Pro plan",
+      "refund": "Refund",
+      "adjust": "Adjustment"
+    },
+    "balanceIs": "Wallet balance {amount}",
+    "period": "Period",
+    "monthly": "Monthly {price}",
+    "yearly": "Yearly {price}",
+    "payPlan": "Pay from wallet, start now",
+    "planPaid": "Pro is on",
+    "topUpLink": "Top up your wallet",
+    "orTransfer": "Or transfer and let our team confirm it",
+    "chip": "Wallet {amount}"
+  }
 }

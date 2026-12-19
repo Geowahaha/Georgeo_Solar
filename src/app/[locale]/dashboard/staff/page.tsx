@@ -50,6 +50,8 @@ function taskLink(t: Task): { href: string; label: string } | null {
     case "permit_filing":
     case "confirm_filing_payment":
       return { href: "/dashboard/filings", label: "เปิดงานเดินเรื่องขออนุญาต" };
+    case "confirm_topup":
+      return { href: "/dashboard/wallet", label: "เปิดหน้าตรวจสลิปเติมเงิน" };
     case "confirm_subscription":
       return { href: "/dashboard/subscriptions", label: "เปิดหน้าค่าสมาชิก JDSOLAR Pro" };
     case "business_inquiry":
