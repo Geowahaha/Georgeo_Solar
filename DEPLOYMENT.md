@@ -182,6 +182,17 @@ details the business publishes are kept, and mobile numbers and personal mailbox
 
 The Worker entry is `worker-entry.mjs` (wraps `.open-next/worker.js` and adds the cron handler).
 
+### Business inquiries (migration 010)
+
+Run `supabase/migrations/010_business_inquiries.sql` before deploying this version.
+
+`/business` (Thai and English) is the entry for factories, hotels, schools and shops: company, contact,
+phone, province, type of site, monthly bill and optional roof area. The server stores the request in
+`business_inquiries`, works out a rough system size from the bill (assumptions in `BUSINESS_ESTIMATE`,
+`src/lib/marketplace/business.ts`; triage only) and opens a task in the AI staff inbox. Admins work the
+list at `/dashboard/business` (status and an internal note). The scout's drafted invitation for business
+prospects now links to `/business?ref=scout`. Requests are not auto-posted to `/market`: an admin calls first.
+
 ### Trust badges, lead quality and public signals (migration 007)
 
 Run `supabase/migrations/007_trust_badges_and_radar.sql` after 006.

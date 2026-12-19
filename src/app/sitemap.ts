@@ -18,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/en/projects`, lastModified, changeFrequency: "weekly" as const, priority: 0.84 },
     { url: `${base}/en/login`, lastModified, changeFrequency: "monthly" as const, priority: 0.3 },
   ];
-  const market = ["/market", "/installers", "/partner/join"].flatMap((p) => [
+  const market = ["/market", "/installers", "/partner/join", "/business"].flatMap((p) => [
     { url: `${base}${p}`, lastModified, changeFrequency: "daily" as const, priority: 0.8 },
     { url: `${base}/en${p}`, lastModified, changeFrequency: "daily" as const, priority: 0.7 },
   ]);
