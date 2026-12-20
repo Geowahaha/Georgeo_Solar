@@ -7,6 +7,7 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { Link } from "@/i18n/navigation";
 import { PROVINCE_PAGES, provincePage, sizeOffers } from "@/lib/marketplace/province-pages";
 import { marketDb } from "@/lib/marketplace/server";
+import { publishedArticles } from "@/lib/content/articles";
 import { PROGRAM, SUBSIDY_THB, TARIFF_THB_PER_KWH, YIELD_KWH_PER_KWP_YEAR } from "@/lib/subsidy/catalog";
 
 export const dynamic = "force-dynamic";
@@ -147,7 +148,7 @@ export default async function ProvinceSolarPage({ params }: Props) {
   const name = locale === "en" ? page.en : page.th;
   const c = copy(locale, name, page.utility);
   const offers = sizeOffers();
-  const live = await liveCounts(page.th);
+  const [live, guides] = await Promise.all([liveCounts(page.th), locale === "en" ? Promise.resolve([]) : publishedArticles({ province: page.th, limit: 10 })]);
   const quoteHref = `/subsidy?ref=prov-${page.slug}`;
   const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-5";
   const faqLd = {
@@ -283,6 +284,23 @@ export default async function ProvinceSolarPage({ params }: Props) {
             </Link>
           </div>
         </section>
+
+        {guides.length ? (
+          <section className="border-t border-white/10">
+            <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+              <h2 className="text-lg font-semibold">คู่มือโซลาร์สำหรับ{page.th}</h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {guides.map((g) => (
+                  <li key={g.slug}>
+                    <Link href={`/guides/${g.slug}`} className="block h-full rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm hover:border-amber-400/50">
+                      {g.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
 
         <nav aria-label={c.others} className="border-t border-white/10">
           <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">

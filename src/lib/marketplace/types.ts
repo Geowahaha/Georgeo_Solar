@@ -52,7 +52,7 @@ export type InstallerRow = {
 
 export type MarketLeadRow = {
   id: string;
-  source: "subsidy" | "storefront" | "admin";
+  source: "subsidy" | "storefront" | "admin" | "line";
   subsidy_quote_id: string | null;
   requested_installer_id: string | null;
   full_name: string;

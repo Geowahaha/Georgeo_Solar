@@ -1,5 +1,5 @@
 import { Link } from "@/i18n/navigation";
-import { BadgeCheck, Bot, Building2, ClipboardCheck, FileText, LayoutDashboard, Map, Network, Sun, Wallet, Wrench } from "lucide-react";
+import { BadgeCheck, Bot, Building2, ClipboardCheck, FileText, LayoutDashboard, Map, Network, Sun, TrendingUp, Wallet, Wrench } from "lucide-react";
 
 const links = [
   { href: "/dashboard/staff", label: "AI staff", icon: Bot },
@@ -12,6 +12,7 @@ const links = [
   { href: "/dashboard/filings", label: "Permit filings", icon: ClipboardCheck },
   { href: "/dashboard/subscriptions", label: "Pro subscriptions", icon: BadgeCheck },
   { href: "/dashboard/wallet", label: "Wallet & revenue", icon: Wallet },
+  { href: "/dashboard/growth", label: "Growth: LINE & guides", icon: TrendingUp },
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {

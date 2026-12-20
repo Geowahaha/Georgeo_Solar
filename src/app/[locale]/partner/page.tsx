@@ -56,7 +56,7 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
   const won = mine.filter((o) => o.status === "won" || o.status === "installed").length;
   const due = offers.filter((o) => o.fee_status === "due").reduce((s, o) => s + Number(o.fee_thb), 0);
   const sourceLabel = (s: string) =>
-    s === "subsidy" ? t("sourceSubsidy") : s === "storefront" ? t("sourceStorefront") : t("sourceAdmin");
+    s === "subsidy" ? t("sourceSubsidy") : s === "storefront" ? t("sourceStorefront") : s === "line" ? t("sourceLine") : t("sourceAdmin");
 
   return (
     <>
