@@ -1,6 +1,6 @@
 /**
  * Marketplace business rules. Change numbers here; nothing else hard-codes them.
- * PLACEHOLDERS to confirm with JDSOLAR: fee amounts, PromptPay ID, payment terms.
+ * PLACEHOLDERS to confirm with JDSOLAR: fee amounts, payment terms.
  */
 export const MARKET = {
   /** Default fee (THB, VAT incl.) an installer pays when they accept a lead. Per-installer override: installers.lead_fee_thb. */
@@ -42,17 +42,17 @@ export const MARKET = {
     /**
      * Automatic slip check (EASYSLIP_API_KEY): the receiver's account name on the slip must contain
      * one of these (case-insensitive). Empty = never auto-approve, every slip goes to an admin.
-     * PLACEHOLDER: set to the real PromptPay account name, here or in the WALLET_RECEIVER_NAMES
-     * env var (comma separated), which is added to this list.
+     * Banks print the receiver name shortened (e.g. "นาย ธวัชณ์ ต", "MR. TAWAT T"), so match the
+     * first name in Thai and English. WALLET_RECEIVER_NAMES (comma separated) adds to this list.
      */
-    receiverNameMatch: [] as string[],
+    receiverNameMatch: ["ธวัชณ์", "tawat"] as string[],
     /** Slips older than this are not auto-approved. */
     maxSlipAgeHours: 72,
   },
   /** Where installers pay fees. */
   payment: {
-    promptPayId: "0XX-XXX-XXXX",
-    accountName: "JDSOLAR (placeholder)",
+    promptPayId: "089-428-7999",
+    accountName: "ธวัชณ์ ตาลพลกรัง (JDSOLAR)",
     note: "Transfer and enter the reference on the billing page.",
   },
 } as const;
