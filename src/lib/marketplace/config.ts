@@ -73,7 +73,8 @@ export const INSTALLER_DOC_KINDS = [
 ] as const;
 export type InstallerDocKind = (typeof INSTALLER_DOC_KINDS)[number];
 /** Documents an installer must upload before we review them. */
-export const REQUIRED_DOC_KINDS: InstallerDocKind[] = ["company_cert", "engineer_license", "id_card"];
+/** Free launch: only the ID card is required to sign up; company and engineer papers are optional (they help verification). */
+export const REQUIRED_DOC_KINDS: InstallerDocKind[] = ["id_card"];
 
 export const OFFER_PIPELINE = ["contacted", "site_visit", "quoted", "won", "lost", "installed"] as const;
 export type OfferStatus =

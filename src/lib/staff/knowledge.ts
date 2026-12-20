@@ -68,7 +68,7 @@ For homeowners:
 3. It is sent to up to ${MARKET.maxInstallersPerLead} verified installers nearest to the roof. Only an installer who takes the job sees the phone number.
 4. The homeowner compares installers on their storefronts (/installers), reads reviews, chooses one, and can review them after installation. It is free for homeowners.
 For installers:
-1. Apply at /partner/join with company certificate, engineer licence and ID. The team verifies every installer before they appear.
+1. Apply at /partner/join with an ID card (company certificate and engineer licence optional). The team verifies every installer before they appear.
 2. Verified installers get their own storefront page, receive nearby jobs and can pick jobs from the job board.
 3. Fees: ${MARKET.freeLaunch ? "FREE during the launch: no sign-up fee, no lead fee, no commission. Optional paid extras only (Pro plan, permit filing service)." : `a lead fee when they take a job (${MARKET.feeBySizeKw.map((t) => `${t.fee} THB from ${t.minKw} kW`).join(", ")}) and a ${MARKET.commissionPct}% commission on the deal value when a job is won. Installers top up a prepaid wallet (PromptPay) and fees are taken from it automatically.`}
 4. Reviews come only from customers of real jobs, one per job.`;
@@ -90,8 +90,8 @@ const FAQ: Faq[] = [
   },
   {
     match: /(ช่าง|ผู้รับเหมา|ผู้ติดตั้ง|สมัคร|installer|contractor|partner|ค่าคอม|commission)/i,
-    th: `ช่างสมัครได้ที่หน้า "สมัครเป็นผู้ติดตั้ง" แนบหนังสือรับรองบริษัท ใบ กว. และบัตรประชาชน เมื่อผ่านการตรวจสอบจะได้หน้าร้านของตัวเองและรับงานใกล้พื้นที่ ${MARKET.freeLaunch ? "ช่วงเปิดตัวสมัครฟรีและรับลีดฟรี ไม่มีค่าคอมมิชชันค่ะ" : `มีค่าลีดเมื่อรับงาน และคอมมิชชัน ${MARKET.commissionPct}% เมื่อปิดงานค่ะ`}`,
-    en: `Installers apply on the partner page with a company certificate, engineer licence and ID. Once verified you get a storefront and nearby jobs. ${MARKET.freeLaunch ? "Joining and leads are free during our launch, with no commission." : `There is a lead fee when you take a job and a ${MARKET.commissionPct}% commission when you win it.`}`,
+    th: `ช่างสมัครได้ที่หน้า "สมัครเป็นผู้ติดตั้ง" ใช้แค่บัตรประชาชน (หนังสือรับรองบริษัทและใบ กว. แนบเพิ่มได้ ช่วยให้ยืนยันเร็วขึ้น) เมื่อผ่านการตรวจสอบจะได้หน้าร้านของตัวเองและรับงานใกล้พื้นที่ ${MARKET.freeLaunch ? "ช่วงเปิดตัวสมัครฟรีและรับลีดฟรี ไม่มีค่าคอมมิชชันค่ะ" : `มีค่าลีดเมื่อรับงาน และคอมมิชชัน ${MARKET.commissionPct}% เมื่อปิดงานค่ะ`}`,
+    en: `Installers apply on the partner page with just an ID card (company certificate and engineer licence are optional and speed up verification). Once verified you get a storefront and nearby jobs. ${MARKET.freeLaunch ? "Joining and leads are free during our launch, with no commission." : `There is a lead fee when you take a job and a ${MARKET.commissionPct}% commission when you win it.`}`,
   },
   {
     match: /(แบต|battery|hybrid|ไฮบริด|ไฟดับ|กลางคืน)/i,
