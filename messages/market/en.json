@@ -552,5 +552,14 @@
     "orTransfer": "Or transfer and let our team confirm it",
     "chip": "Wallet {amount}"
   },
-  "navGuides": "Solar guides"
+  "navGuides": "Solar guides",
+  "menu": {
+    "brandLine": "The platform that matches homes and businesses with verified solar installers",
+    "findInstaller": "Find an installer",
+    "jobs": "Job board",
+    "business": "For businesses",
+    "pros": "For installers",
+    "signIn": "Sign in",
+    "guides": "Solar guides"
+  }
 }

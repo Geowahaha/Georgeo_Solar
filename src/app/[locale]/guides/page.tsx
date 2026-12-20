@@ -27,6 +27,11 @@ export default async function GuidesPage({ params }: { params: Promise<{ locale:
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-28 pb-16 sm:px-6">
         <h1 className="text-3xl font-bold sm:text-4xl">{TITLE}</h1>
         <p className="mt-3 max-w-2xl text-neutral-300">{DESC}</p>
+        <p className="mt-4 text-sm">
+          <Link href="/solar" className="text-amber-300 underline-offset-4 hover:underline">
+            ดูราคาโซลาร์รายจังหวัด ครบ 77 จังหวัด
+          </Link>
+        </p>
         {list.length === 0 ? <p className="mt-10 text-neutral-500">บทความกำลังจะมาเร็วๆ นี้</p> : null}
         {[...byProvince.entries()].map(([province, items]) => (
           <section key={province} className="mt-10">
