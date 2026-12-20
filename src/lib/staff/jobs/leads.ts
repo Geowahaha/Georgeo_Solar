@@ -225,12 +225,12 @@ export async function followUps(db: SupabaseClient): Promise<{ rerouted: number;
   // 1. Open jobs nobody took yet: offer them to the next nearest installers.
   const { data: open } = await db
     .from("market_leads")
-    .select("id, created_at, ai_grade, ai_scored_at, lead_offers(status)")
+    .select("id, province, created_at, ai_grade, ai_scored_at, lead_offers(status)")
     .eq("status", "open")
     .gte("created_at", daysAgo(30))
     .order("created_at", { ascending: false })
     .limit(200);
-  type OpenLead = { id: string; created_at: string; ai_grade: string | null; ai_scored_at: string | null; lead_offers: { status: string }[] };
+  type OpenLead = { id: string; province: string | null; created_at: string; ai_grade: string | null; ai_scored_at: string | null; lead_offers: { status: string }[] };
   for (const l of (open ?? []) as OpenLead[]) {
     if (!l.ai_scored_at) await scoreLead(db, l.id);
     const takers = l.lead_offers.filter((o) => !["offered", "declined", "expired"].includes(o.status)).length;
@@ -242,7 +242,22 @@ export async function followUps(db: SupabaseClient): Promise<{ rerouted: number;
         await announceOffers(db, l.id);
       }
     }
-    // Three days and still nobody: a human should step in.
+    // Nobody covers the area at all: recruit installers there now (one task per province).
+    if (active === 0 && (l.lead_offers.length === 0 || takers === 0)) {
+      const prov = l.province;
+      if (prov) {
+        await openTask(db, {
+          staff: "leads",
+          kind: "recruit_installer",
+          subjectType: "none",
+          dedupeKey: `recruit_installer:${prov}`,
+          title: `ลูกค้ารอช่างใน${prov} แต่ยังไม่มีช่างในพื้นที่`,
+          body: `มีลูกค้าเปิดงานใน${prov} ที่ยังไม่มีช่างที่ยืนยันแล้วรับได้ ชวนช่างในจังหวัดนี้มาสมัครฟรี (ดูรายชื่อร้านที่ AI หาไว้ และข้อความชวนพร้อมลิงก์ในหน้า Growth) แล้วยืนยันตัวตนให้เร็วที่สุด`,
+          payload: { province: prov },
+        });
+      }
+    }
+        // Three days and still nobody: a human should step in.
     if (takers === 0 && l.created_at < daysAgo(3)) {
       const created = await openTask(db, {
         staff: "leads",

@@ -56,6 +56,8 @@ function taskLink(t: Task): { href: string; label: string } | null {
       return { href: "/dashboard/subscriptions", label: "เปิดหน้าค่าสมาชิก JDSOLAR Pro" };
     case "business_inquiry":
       return { href: "/dashboard/business", label: "เปิดรายการลูกค้าธุรกิจ" };
+    case "recruit_installer":
+      return { href: "/dashboard/growth#recruit", label: "เปิดรายชื่อช่างที่ควรชวน" };
     case "review_prospects":
       return { href: "/dashboard/staff/prospects", label: "เปิดรายชื่อเป้าหมาย" };
     case "review_review":

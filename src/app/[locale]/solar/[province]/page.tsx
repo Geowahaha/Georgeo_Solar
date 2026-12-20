@@ -285,6 +285,22 @@ export default async function ProvinceSolarPage({ params }: Props) {
           </div>
         </section>
 
+        <section className="mx-auto max-w-5xl px-4 pb-12 sm:px-6">
+          <div className="flex flex-col gap-3 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.05] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold">{locale === "en" ? `Solar installer in ${name}?` : `เป็นช่างโซลาร์ใน${name}?`}</p>
+              <p className="mt-1 text-sm text-neutral-300">
+                {locale === "en"
+                  ? `Join JDSOLAR free and get customers in ${name}: no lead fee, no commission during our launch.${live.jobs > 0 ? ` ${live.jobs} job(s) open here now.` : ""}`
+                  : `สมัคร JDSOLAR ฟรี รับลูกค้าใน${name} ไม่มีค่าลีด ไม่มีค่าคอมมิชชันช่วงเปิดตัว${live.jobs > 0 ? ` ตอนนี้มีงานเปิดอยู่ ${live.jobs} งาน` : ""}`}
+              </p>
+            </div>
+            <Link href="/partner/join" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/50 px-5 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/10">
+              {locale === "en" ? "Join free" : "สมัครช่างฟรี"} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+
         {guides.length ? (
           <section className="border-t border-white/10">
             <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">

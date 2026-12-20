@@ -23,10 +23,10 @@ import { keepForm } from "./use-action-toast";
 import { card, field, labelCls, primaryBtn } from "./ui";
 
 type Props =
-  | { mode: "join"; installer?: undefined; defaultEmail?: string | null }
-  | { mode: "edit"; installer: InstallerRow; defaultEmail?: undefined };
+  | { mode: "join"; installer?: undefined; defaultEmail?: string | null; refCode?: string | null }
+  | { mode: "edit"; installer: InstallerRow; defaultEmail?: undefined; refCode?: undefined };
 
-export function InstallerForm({ mode, installer, defaultEmail }: Props) {
+export function InstallerForm({ mode, installer, defaultEmail, refCode }: Props) {
   const t = useTranslations("Market.join");
   const te = useTranslations("Market.errors");
   const tp = useTranslations("Market.partner");
@@ -59,6 +59,7 @@ export function InstallerForm({ mode, installer, defaultEmail }: Props) {
 
   return (
     <form onSubmit={keepForm(formAction)} className="space-y-6">
+      {refCode ? <input type="hidden" name="ref" value={refCode} /> : null}
       <section className={card}>
         <h2 className="mb-4 text-lg font-semibold">{t("business")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">

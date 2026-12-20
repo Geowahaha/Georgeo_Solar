@@ -133,10 +133,12 @@ export default async function PartnerLeadPage({ params }: { params: Promise<{ lo
             <span className="text-neutral-500">{t("pipeline")}: </span>
             {t(`states.${offer.status}`)}
           </p>
-          <p>
-            <span className="text-neutral-500">{t("fee")}: </span>
-            {thb(offer.fee_thb, locale)} ({t(`feeStates.${offer.fee_status}`)})
-          </p>
+          {offer.fee_status !== "none" ? (
+            <p>
+              <span className="text-neutral-500">{t("fee")}: </span>
+              {thb(offer.fee_thb, locale)} ({t(`feeStates.${offer.fee_status}`)})
+            </p>
+          ) : null}
           {offer.commission_status !== "none" ? (
             <p>
               <span className="text-neutral-500">{t("commission", { pct: MARKET.commissionPct })}: </span>
