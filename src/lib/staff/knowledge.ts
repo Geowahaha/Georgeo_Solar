@@ -70,7 +70,7 @@ For homeowners:
 For installers:
 1. Apply at /partner/join with company certificate, engineer licence and ID. The team verifies every installer before they appear.
 2. Verified installers get their own storefront page, receive nearby jobs and can pick jobs from the job board.
-3. Fees: a lead fee when they take a job (${MARKET.feeBySizeKw.map((t) => `${t.fee} THB from ${t.minKw} kW`).join(", ")}) and a ${MARKET.commissionPct}% commission on the deal value when a job is won. Fees are paid by transfer and confirmed by the team.
+3. Fees: a lead fee when they take a job (${MARKET.feeBySizeKw.map((t) => `${t.fee} THB from ${t.minKw} kW`).join(", ")}) and a ${MARKET.commissionPct}% commission on the deal value when a job is won. Installers top up a prepaid wallet (PromptPay) and fees are taken from it automatically.
 4. Reviews come only from customers of real jobs, one per job.`;
 }
 

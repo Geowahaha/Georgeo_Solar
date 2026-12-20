@@ -7,6 +7,8 @@ import { screenBacklog, screenComment, screenReview } from "./jobs/guard";
 import { announceOffers, followUps, onNewLead } from "./jobs/leads";
 import { dailyBrief } from "./jobs/manager";
 import { scout } from "./jobs/scout";
+import { writeArticles } from "./jobs/writer";
+import { aiEnabled } from "./ai";
 import { reviewApplication, reviewPending, utilityRechecks } from "./jobs/verify";
 import type { StaffId } from "./roster";
 
@@ -74,6 +76,8 @@ export async function runShift(db: SupabaseClient, opts: { only?: StaffId; force
     ["guard", () => screenBacklog(db)],
     ["finance", () => collect(db)],
     ["manager", () => dailyBrief(db, opts.forceBrief ?? false)],
+    // Content writer: a few SEO guides a day (AI only), before the slow web research.
+    ["scout", async () => (aiEnabled() ? writeArticles(db) : 0)],
     // Last: web research is the slowest job and must not hold up the others.
     ["scout", () => scout(db, opts.forceScout ?? false)],
   ];

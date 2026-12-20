@@ -166,7 +166,8 @@
     "commission": "Commission ({pct}%)",
     "lead": "Lead fee",
     "type": "Type",
-    "chosenByCustomer": "The customer chose your shop"
+    "chosenByCustomer": "The customer chose your shop",
+    "sourceLine": "LINE"
   },
   "join": {
     "metaTitle": "Join as an installer",
@@ -550,5 +551,6 @@
     "topUpLink": "Top up your wallet",
     "orTransfer": "Or transfer and let our team confirm it",
     "chip": "Wallet {amount}"
-  }
+  },
+  "navGuides": "Solar guides"
 }

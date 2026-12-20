@@ -1,7 +1,10 @@
 import type { MetadataRoute } from "next";
 import { PROVINCE_PAGES } from "@/lib/marketplace/province-pages";
+import { publishedArticles } from "@/lib/content/articles";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const lastModified = new Date();
   const th = [
@@ -27,5 +30,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/solar/${p.slug}`, lastModified, changeFrequency: "weekly" as const, priority: 0.75 },
     { url: `${base}/en/solar/${p.slug}`, lastModified, changeFrequency: "weekly" as const, priority: 0.6 },
   ]);
-  return [...th, ...en, ...market, ...provinces];
+  // AI-written guides (published only), plus their index page.
+  const articles = await publishedArticles().catch(() => []);
+  const guides = [
+    { url: `${base}/guides`, lastModified, changeFrequency: "daily" as const, priority: 0.7 },
+    ...articles.map((a) => ({ url: `${base}/guides/${a.slug}`, lastModified: new Date(a.updated_at), changeFrequency: "monthly" as const, priority: 0.65 })),
+  ];
+  return [...th, ...en, ...market, ...provinces, ...guides];
 }
