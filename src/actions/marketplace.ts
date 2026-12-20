@@ -188,9 +188,17 @@ export async function registerInstallerAction(_prev: ActionState | null, fd: For
       slug = `${base}-${i}`.slice(0, 60);
     }
 
+    // Invited by another installer? Keep the referrer's slug (only if that shop exists).
+    const ref = clean(fd.get("ref")).toLowerCase();
+    let referredBy: string | null = null;
+    if (/^[a-z0-9][a-z0-9-]{2,59}$/.test(ref)) {
+      const { data: r } = await db.from("installers").select("slug").eq("slug", ref).maybeSingle();
+      referredBy = (r?.slug as string | undefined) ?? null;
+    }
+
     const { data: row, error } = await db
       .from("installers")
-      .insert({ ...profileColumns(parsed.data), owner_id: me.user.id, slug, status: "pending" })
+      .insert({ ...profileColumns(parsed.data), owner_id: me.user.id, slug, status: "pending", ...(referredBy ? { referred_by: referredBy } : {}) })
       .select("id")
       .single();
     if (error || !row) {
@@ -343,7 +351,8 @@ export async function acceptOfferAction(_prev: ActionState | null, fd: FormData)
   if ((takers ?? 0) >= MARKET.maxInstallersPerLead) return { ok: false, code: "full" };
 
   // Prepaid: the fee comes out of the wallet first; no balance, no lead.
-  const fee = Number(offer.fee_thb);
+  // Free launch: offers made before the switch are free too.
+  const fee = MARKET.freeLaunch ? 0 : Number(offer.fee_thb);
   const paid = fee > 0 && (await walletCharge(db, installer.id, "lead_fee", fee, offer.id, "accept lead"));
   if (fee > 0 && !paid && MARKET.wallet.prepaidOnly) return { ok: false, code: "topUp" };
   const now = new Date().toISOString();
@@ -353,6 +362,7 @@ export async function acceptOfferAction(_prev: ActionState | null, fd: FormData)
       status: "accepted",
       accepted_at: now,
       fee_status: fee > 0 ? (paid ? "paid" : "due") : "none",
+      ...(fee === 0 ? { fee_thb: 0 } : {}),
       ...(paid ? { fee_paid_at: now, payment_ref: "wallet" } : {}),
     })
     .eq("id", offer.id)

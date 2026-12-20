@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Link } from "@/i18n/navigation";
 import { setArticleStatusAction, writeArticleNowAction } from "@/actions/growth";
 import { lineConfigured } from "@/lib/line/client";
+import { invitePitch, lineShareUrl, siteUrl, waitingDemand } from "@/lib/marketplace/growth";
 import { marketDb } from "@/lib/marketplace/server";
 import { aiEnabled } from "@/lib/staff/ai";
 
@@ -21,6 +23,18 @@ type Contact = {
   last_at: string;
   messages: { role: string; content: string }[];
 };
+type Recruit = {
+  id: string;
+  business_name: string | null;
+  title: string;
+  province: string | null;
+  business_phone: string | null;
+  business_email: string | null;
+  business_website: string | null;
+  source_url: string;
+  fit_score: number;
+  status: string;
+};
 type Art = { id: string; slug: string; title: string; province: string | null; status: string; check_note: string | null; created_at: string; views: number };
 
 export default async function GrowthPage() {
@@ -34,6 +48,21 @@ export default async function GrowthPage() {
     db.from("line_contacts").select("line_user_id", { count: "exact", head: true }),
   ]);
   if (error) return <p className="p-8 text-slate-400">Run migration 013_acquisition_engine.sql first. ({error.message})</p>;
+  const [{ data: recruitRows }, demand, { count: pendingInst }, { count: referred }] = await Promise.all([
+    db
+      .from("prospects")
+      .select("id, business_name, title, province, business_phone, business_email, business_website, source_url, fit_score, status")
+      .eq("kind", "installer")
+      .in("status", ["new", "published"])
+      .order("fit_score", { ascending: false })
+      .limit(60),
+    waitingDemand(db),
+    db.from("installers").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    db.from("installers").select("id", { count: "exact", head: true }).not("referred_by", "is", null),
+  ]);
+  const recruits = (recruitRows ?? []) as Recruit[];
+  const joinLink = `${siteUrl()}/partner/join`;
+  const pitch = invitePitch(joinLink);
   const list = (contacts ?? []) as Contact[];
   const articles = (arts ?? []) as Art[];
   const published = articles.filter((a) => a.status === "published").length;
@@ -55,6 +84,63 @@ export default async function GrowthPage() {
         <Stat label="Guides published" value={String(published)} />
         <Stat label="Drafts to check" value={String(drafts.length)} />
       </div>
+
+      <section id="recruit" className="space-y-3">
+        <h2 className="text-lg font-semibold">ชวนช่างเข้าระบบ (สมัครฟรีช่วงเปิดตัว)</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="ช่างที่ยืนยันแล้ว" value={String(demand.verified)} strong />
+          <Stat label="ใบสมัครรอตรวจ" value={String(pendingInst ?? 0)} />
+          <Stat label="สมัครผ่านเพื่อนชวน" value={String(referred ?? 0)} />
+          <Stat label="ลูกค้ารอช่าง (ไม่มีช่างในพื้นที่)" value={String(demand.total)} />
+        </div>
+        {demand.byProvince.length ? (
+          <p className="text-sm text-amber-300">
+            จังหวัดที่ต้องหาช่างด่วน: {demand.byProvince.map((d) => `${d.province} (${d.waiting})`).join(", ")}
+          </p>
+        ) : null}
+        <div className="rounded-xl border border-slate-800 p-4 text-sm">
+          <p className="font-semibold">ข้อความชวนช่าง (คัดลอกไปส่งทาง LINE หรือโทรคุย)</p>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-slate-300">{pitch}</pre>
+          <a href={lineShareUrl(pitch)} target="_blank" rel="noreferrer" className={`${btn} mt-3 inline-block bg-[#06C755] text-white`}>
+            แชร์ทาง LINE
+          </a>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-slate-800">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-slate-400">
+              <tr>
+                <th className="px-3 py-2">ร้านที่ AI หาไว้</th>
+                <th className="px-3 py-2">จังหวัด</th>
+                <th className="px-3 py-2">ช่องทางติดต่อ (ของร้าน)</th>
+                <th className="px-3 py-2">คะแนน</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recruits.map((r) => (
+                <tr key={r.id} className="border-t border-slate-800 align-top">
+                  <td className="px-3 py-2">
+                    <a href={r.business_website || r.source_url} target="_blank" rel="noreferrer nofollow" className="underline">
+                      {r.business_name || r.title}
+                    </a>
+                  </td>
+                  <td className="px-3 py-2 text-xs">{r.province}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {r.business_phone ? <a href={`tel:${r.business_phone.replace(/[^0-9+]/g, "")}`} className="block underline">{r.business_phone}</a> : null}
+                    {r.business_email ? <span className="block">{r.business_email}</span> : null}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{r.fit_score}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {recruits.length === 0 ? (
+            <p className="p-4 text-sm text-slate-500">ยังไม่มีรายชื่อ ผู้ช่วย AI จะหาร้านช่างให้ทุก 6 ชั่วโมง (สลับกับการหาลูกค้า)</p>
+          ) : null}
+        </div>
+        <p className="text-xs text-slate-500">
+          เมื่อโทรหรือส่งข้อความแล้ว ทำเครื่องหมาย &quot;ติดต่อแล้ว&quot; ได้ที่ <Link href="/dashboard/staff/prospects" className="underline">หน้ารายชื่อเป้าหมาย</Link> ระบบไม่ส่งข้อความหาร้านเองอัตโนมัติ
+        </p>
+      </section>
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

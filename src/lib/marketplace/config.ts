@@ -3,6 +3,12 @@
  * PLACEHOLDERS to confirm with JDSOLAR: fee amounts, payment terms.
  */
 export const MARKET = {
+  /**
+   * Free launch (user decision 2026-12-20): installers join and take leads for free while we grow
+   * both sides. Lead fees and commissions are 0 and no top-up is needed. The fee/wallet code stays;
+   * set false (and restore the fee wording in messages/market/*.json) to start charging again.
+   */
+  freeLaunch: true,
   /** Default fee (THB, VAT incl.) an installer pays when they accept a lead. Per-installer override: installers.lead_fee_thb. */
   defaultLeadFeeThb: 500,
   /** Bigger systems are worth more: fee multiplier by system size. */
@@ -84,6 +90,7 @@ export function leadFeeFor(
   override?: number | null,
   grade?: string | null,
 ): number {
+  if (MARKET.freeLaunch) return 0;
   if (override != null && Number.isFinite(Number(override))) return Number(override);
   const kw = Number(sizeKw ?? 0);
   let fee: number = MARKET.defaultLeadFeeThb;
@@ -99,7 +106,7 @@ export function offerHoursFor(grade?: string | null): number {
 
 export function commissionFor(dealValueThb: number | null | undefined): number {
   const v = Number(dealValueThb ?? 0);
-  return v > 0 && MARKET.commissionPct > 0 ? Math.round((v * MARKET.commissionPct) / 100) : 0;
+  return v > 0 && !MARKET.freeLaunch && MARKET.commissionPct > 0 ? Math.round((v * MARKET.commissionPct) / 100) : 0;
 }
 
 /**

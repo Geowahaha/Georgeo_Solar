@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
-import { scrubContacts } from "@/lib/marketplace/config";
+import { MARKET, scrubContacts } from "@/lib/marketplace/config";
 import { aiEnabled, researchWithSearch } from "../ai";
 import { hoursAgo, logRun, openTask } from "../core";
 
@@ -24,7 +24,8 @@ export const PROSPECT_KINDS = ["consumer_post", "business", "installer"] as cons
 export type ProspectKind = (typeof PROSPECT_KINDS)[number];
 
 /** Minimum hours between automatic scouting runs (each run is one play in one area). SCOUT_EVERY_HOURS overrides. */
-const EVERY_HOURS = Math.max(1, Number(process.env.SCOUT_EVERY_HOURS) || 6);
+// Free launch: search more often (installer hunts alternate with the other plays).
+const EVERY_HOURS = Math.max(1, Number(process.env.SCOUT_EVERY_HOURS) || (MARKET.freeLaunch ? 3 : 6));
 const MAX_PER_RUN = 6;
 /** Finds scored below this never reach the queue. */
 export const MIN_FIT_SCORE = 60;
@@ -203,7 +204,7 @@ ${RULES}`,
     id: "installer",
     kind: "installer",
     th: "ร้านช่างที่ควรชวนมาสมัคร",
-    system: `You are the recruiting scout of JDSOLAR, a Thai marketplace that sends rooftop-solar jobs to verified installers. Installers register, are verified, and pay a fee per job they take.
+    system: `You are the recruiting scout of JDSOLAR, a Thai marketplace that sends rooftop-solar jobs to verified installers. Installers register, are verified, and ${MARKET.freeLaunch ? "during the launch take jobs for free (no lead fee, no commission)" : "pay a fee per job they take"}.
 Find solar installation businesses that serve the target area and would be worth inviting to register: installers with their own website or public business page, photos of finished projects, PEA or MEA registered vendors, companies with licensed engineers. Skip large national brands that only sell their own packages, and skip anything that looks like a private individual.
 Report the business's own website or public business listing, with business_name and its published switchboard number, role mailbox and website. est_kw must be null.
 Scoring guide for fit_score (add up, cap at 100): shows real finished projects: up to 30; states PEA or MEA vendor registration or licensed engineers: up to 30; clearly serves the target area: up to 20; reachable through a published business channel: up to 20.
@@ -370,7 +371,9 @@ export async function scout(db: SupabaseClient, force = false): Promise<ScoutRes
 
   // Rotate: the play run longest ago, then the area searched longest ago for that play.
   const lastAt = (pred: (d: { play?: string; area?: string }) => boolean) => runs.find((r) => pred(r.details ?? {}))?.created_at ?? "";
-  const play = [...PLAYS].sort((a, b) => lastAt((d) => d.play === a.id).localeCompare(lastAt((d) => d.play === b.id)))[0];
+  // Free launch: recruiting installers is the bottleneck, so every other run hunts for installers.
+  const rotated = [...PLAYS].sort((a, b) => lastAt((d) => d.play === a.id).localeCompare(lastAt((d) => d.play === b.id)))[0];
+  const play = MARKET.freeLaunch && runs[0]?.details?.play !== "installer" ? PLAYS.find((p) => p.id === "installer")! : rotated;
   const kind = play.kind;
   const area = [...scoutAreas()].sort((a, b) =>
     lastAt((d) => d.play === play.id && d.area === a).localeCompare(lastAt((d) => d.play === play.id && d.area === b)),

@@ -7,6 +7,7 @@ import { card, ghostBtn } from "@/components/marketplace/ui";
 import { declineOfferAction } from "@/actions/marketplace";
 import { maskName, provinceLabel } from "@/lib/marketplace/config";
 import { dateTime, thb } from "@/lib/marketplace/format";
+import { inviteUrl, invitePitch, lineShareUrl } from "@/lib/marketplace/growth";
 import { expireStaleOffers, getMyInstaller, marketDb } from "@/lib/marketplace/server";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,8 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
   const mine = offers.filter((o) => !["offered", "declined", "expired"].includes(o.status));
   const won = mine.filter((o) => o.status === "won" || o.status === "installed").length;
   const due = offers.filter((o) => o.fee_status === "due").reduce((s, o) => s + Number(o.fee_thb), 0);
+  const { count: invited } = await db.from("installers").select("id", { count: "exact", head: true }).eq("referred_by", inst.slug);
+  const myInvite = inviteUrl(inst.slug);
   const sourceLabel = (s: string) =>
     s === "subsidy" ? t("sourceSubsidy") : s === "storefront" ? t("sourceStorefront") : s === "line" ? t("sourceLine") : t("sourceAdmin");
 
@@ -74,6 +77,22 @@ export default async function PartnerHome({ params }: { params: Promise<{ locale
             <p className="mt-1 text-2xl font-bold text-amber-300">{value}</p>
           </div>
         ))}
+      </div>
+
+      <div className={`${card} mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+        <div>
+          <p className="font-semibold">{t("invite.title")}</p>
+          <p className="mt-1 text-sm text-neutral-400">{t("invite.body", { count: invited ?? 0 })}</p>
+          <p className="mt-2 break-all text-xs text-neutral-500">{myInvite}</p>
+        </div>
+        <a
+          href={lineShareUrl(invitePitch(myInvite, inst.business_name))}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#06C755] px-5 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          {t("invite.line")}
+        </a>
       </div>
 
       <h2 className="mt-10 text-lg font-semibold">{t("offersTitle")}</h2>
