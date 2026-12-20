@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 import { BusinessInquiryForm } from "@/components/marketplace/business-inquiry-form";
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
+import { Link } from "@/i18n/navigation";
 import { BUSINESS_ESTIMATE, cleanRef } from "@/lib/marketplace/business";
 
 type Props = { params: Promise<{ locale: string }>; searchParams: Promise<{ ref?: string | string[] }> };
@@ -85,6 +86,11 @@ export default async function BusinessPage({ params, searchParams }: Props) {
             ))}
           </ul>
           <p className="mt-8 text-sm text-neutral-500">{c.note}</p>
+          <p className="mt-4 text-sm">
+            <Link href="/projects" className="text-amber-300 underline-offset-4 hover:underline">
+              {locale === "en" ? "See completed projects" : "ดูผลงานติดตั้งที่ผ่านมา"}
+            </Link>
+          </p>
         </section>
         <section>
           <BusinessInquiryForm locale={locale} copy={c.form} sourceRef={sourceRef} />

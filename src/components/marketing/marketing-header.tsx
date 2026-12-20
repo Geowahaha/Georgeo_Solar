@@ -6,12 +6,14 @@ import { Link } from "@/i18n/navigation";
 export async function MarketingHeader() {
   const t = await getTranslations("Header");
   const tm = await getTranslations("Market");
+  // The only menu on the site (the footer has none). One entry per need; asking for a quote is the
+  // amber button and signing in sits beside it, so neither is repeated in this list.
   const nav = [
-    { href: "/market", label: tm("navMarket") },
-    { href: "/installers", label: tm("nav") },
-    { href: "/pro", label: tm("home.forPros") },
-    { href: "/projects", label: t("projects") },
-    { href: "/login", label: t("account") },
+    { href: "/installers", label: tm("menu.findInstaller") },
+    { href: "/market", label: tm("menu.jobs") },
+    { href: "/business", label: tm("menu.business") },
+    { href: "/pro", label: tm("menu.pros") },
+    { href: "/guides", label: tm("menu.guides") },
   ];
   const linkCls = "text-[13px] font-medium text-white/75 transition-colors hover:text-white";
 
@@ -37,6 +39,9 @@ export async function MarketingHeader() {
           <div className="hidden sm:block">
             <LanguageSwitcher labelTh={t("langTh")} labelEn={t("langEn")} />
           </div>
+          <Link href="/login" className={`hidden lg:inline ${linkCls}`}>
+            {tm("menu.signIn")}
+          </Link>
           <Link
             href="/subsidy"
             className="inline-flex items-center rounded-full bg-amber-400 px-4 py-2 text-[13px] font-semibold text-black hover:bg-amber-300"
@@ -57,7 +62,10 @@ export async function MarketingHeader() {
                   {item.label}
                 </Link>
               ))}
-              <div className="mt-1 border-t border-white/10 px-4 py-3 sm:hidden">
+              <Link href="/login" className="mt-1 block rounded-xl border-t border-white/10 px-4 py-3 text-sm text-white/85 hover:bg-white/[0.06] hover:text-white">
+                {tm("menu.signIn")}
+              </Link>
+              <div className="border-t border-white/10 px-4 py-3 sm:hidden">
                 <LanguageSwitcher labelTh={t("langTh")} labelEn={t("langEn")} />
               </div>
             </div>
